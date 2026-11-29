@@ -18,7 +18,7 @@ Responses::
 
 Unsolicited events (no ``id``) carry progress, device changes and log lines::
 
-    {"event": "ready",    "version": "0.2.0b1", "python": "3.15.1"}
+    {"event": "ready",    "version": "0.2.0", "python": "3.15.1"}
     {"event": "progress", "id": 3, "phase": "sign", "percent": 40, "step": "..."}
     {"event": "log",      "id": 3, "message": "..."}
     {"event": "devices",  "data": [{"serial": "...", "connection_type": "usb"}]}
@@ -128,6 +128,7 @@ def _settings_get() -> dict[str, Any]:
         "signed_dir": config.get("signed_dir", ""),
         "keep_signed": bool(config.get("keep_signed")),
         "emstore_server": bool(config.get("emstore_server")),
+        "auto_refresh": bool(config.get("auto_refresh", True)),
         "data_dir": str(paths.data_dir()),
         "config_file": str(paths.config_file()),
     }
@@ -151,6 +152,8 @@ def _settings_set(patch: dict[str, Any]) -> dict[str, Any]:
         config["keep_signed"] = bool(patch["keep_signed"])
     if "emstore_server" in patch:
         config["emstore_server"] = bool(patch["emstore_server"])
+    if "auto_refresh" in patch:
+        config["auto_refresh"] = bool(patch["auto_refresh"])
     _write_config(config)
     return _settings_get()
 
@@ -604,6 +607,11 @@ class Handlers:
 
         return server.stop_certificate_transfer()
 
+    def ios_place_pairing_file(self, params: dict[str, Any]) -> dict[str, Any]:
+        from . import pairing
+
+        return pairing.place_pairing_file(params)
+
     def signed_status(self, params: dict[str, Any]) -> dict[str, Any]:
         return _as_dict(sideload.signed_status(params.get("directory")))
 
@@ -658,6 +666,7 @@ _METHODS = {
     "certificate.transfer.status": "certificate_transfer_status",
     "certificate.transfer.start": "certificate_transfer_start",
     "certificate.transfer.stop": "certificate_transfer_stop",
+    "ios.placePairingFile": "ios_place_pairing_file",
     "signed.status": "signed_status",
     "signed.clean": "signed_clean",
     "emstore.status": "emstore_status",
