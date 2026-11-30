@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct AccountView: View {
+    /// Settings embeds this page inside its own scroll container and header.
+    var embedded = false
+
     @EnvironmentObject private var state: AppState
 
     @State private var status: AccountStatus?
@@ -14,41 +17,30 @@ struct AccountView: View {
     @State private var showSignOut = false
 
     var body: some View {
-        PageScroll {
-            PageHeader(
-                title: "Account",
-                subtitle: "EmLoad signs in directly with Apple. Your password is held in memory only until two-factor verification finishes."
-            ) {
-                HStack(spacing: 8) {
-                    Button {
-                        Task { await refresh() }
-                    } label: {
-                        Label("Refresh", systemImage: "arrow.clockwise")
-                    }
-                    .emSecondaryButton()
-                    .disabled(busy)
-
+        Group {
+            if embedded {
+                VStack(alignment: .leading, spacing: 18) {
+                    headerActions
+                    accountCard
                     if status?.authenticated == true {
-                        Button("Sign Out") { showSignOut = true }
-                            .emSecondaryButton()
-                            .disabled(busy)
-                    } else {
-                        Button {
-                            state.showLogin = true
-                        } label: {
-                            Label("Sign In", systemImage: "person.badge.key")
-                        }
-                        .emPrimaryButton()
-                        .disabled(busy)
+                        teamsCard
+                        certificatesCard
                     }
                 }
-            }
-
-            accountCard
-
-            if status?.authenticated == true {
-                teamsCard
-                certificatesCard
+            } else {
+                PageScroll {
+                    PageHeader(
+                        title: "Account",
+                        subtitle: "EmLoad signs in directly with Apple. Your password is held in memory only until two-factor verification finishes."
+                    ) {
+                        headerActions
+                    }
+                    accountCard
+                    if status?.authenticated == true {
+                        teamsCard
+                        certificatesCard
+                    }
+                }
             }
         }
         .task(id: state.isReady) {
@@ -78,6 +70,33 @@ struct AccountView: View {
     }
 
     // MARK: - Cards
+
+    @ViewBuilder
+    private var headerActions: some View {
+        HStack(spacing: 8) {
+            Button {
+                Task { await refresh() }
+            } label: {
+                Label("Refresh", systemImage: "arrow.clockwise")
+            }
+            .emSecondaryButton()
+            .disabled(busy)
+
+            if status?.authenticated == true {
+                Button("Sign Out") { showSignOut = true }
+                    .emSecondaryButton()
+                    .disabled(busy)
+            } else {
+                Button {
+                    state.showLogin = true
+                } label: {
+                    Label("Sign In", systemImage: "person.badge.key")
+                }
+                .emPrimaryButton()
+                .disabled(busy)
+            }
+        }
+    }
 
     private var accountCard: some View {
         GlassPanel {

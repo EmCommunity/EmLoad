@@ -157,7 +157,8 @@ enum AppUpdateChecker {
         #endif
     }
 
-    static func latest(newerThan current: ReleaseVersion) async throws -> AppUpdate? {
+    static func latest(newerThan current: ReleaseVersion,
+                       tier: AppTier? = nil) async throws -> AppUpdate? {
         var request = URLRequest(url: releasesURL)
         request.timeoutInterval = 20
         request.setValue("EmLoad", forHTTPHeaderField: "User-Agent")
@@ -168,7 +169,8 @@ enum AppUpdateChecker {
             throw UpdateError.message("GitHub returned HTTP \(status) while checking for updates.")
         }
         let releases = try parseReleases(data)
-        return select(releases: releases, current: current, architecture: architecture)
+        return select(releases: releases, current: current,
+                      architecture: architecture, tier: tier)
     }
 
     static func parseReleases(_ data: Data) throws -> [GitHubRelease] {
@@ -183,16 +185,20 @@ enum AppUpdateChecker {
         return rows.compactMap(parseRelease)
     }
 
+    /// `tier` restricts offers to the channel recorded by the installer. Pass
+    /// `nil` to consider every channel (used by the unit tests).
     static func select(
         releases: [GitHubRelease],
         current: ReleaseVersion,
-        architecture: String
+        architecture: String,
+        tier: AppTier? = nil
     ) -> AppUpdate? {
         let ranked = releases.compactMap { release -> (ReleaseVersion, GitHubRelease)? in
             guard !release.draft,
                   let version = ReleaseVersion.parse(release.tagName),
                   version >= earliest,
-                  version > current
+                  version > current,
+                  tier == nil || tier!.matches(version)
             else {
                 return nil
             }

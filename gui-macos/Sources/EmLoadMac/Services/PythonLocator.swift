@@ -14,8 +14,14 @@ struct PythonLocation {
 /// 3. The repo checkout that contains this app (walking up from the bundle)
 /// 4. The engine copied into `EmLoad.app/Contents/Resources/engine`
 /// 5. A few common checkout locations
-/// 6. `python3` on PATH (last resort; may lack the engine's dependencies)
+/// 6. The venv installed by the macOS pkg, at
+///    `/Library/Application Support/EmLoad/venv`
+/// 7. `python3` on PATH (last resort; may lack the engine's dependencies)
 enum PythonLocator {
+    /// Absolute path used by the installer pkg. A venv is not relocatable, so
+    /// it is created at this exact location when the package is built.
+    private static let installedVenv = "/Library/Application Support/EmLoad/venv"
+
     static func locate() -> PythonLocation {
         let environment = ProcessInfo.processInfo.environment
         let fm = FileManager.default
@@ -40,6 +46,12 @@ enum PythonLocator {
             if let python = venvPython(in: "\(root)/EmLoadEngine") ?? venvPython(in: root) {
                 return PythonLocation(python: python, root: importRoot(for: root))
             }
+        }
+
+        // The pkg installs a ready-made venv with all engine dependencies.
+        if let python = pythonInVenv(at: Self.installedVenv) {
+            let root = bundledEngineRoot() ?? findRoot() ?? Self.installedVenv
+            return PythonLocation(python: python, root: importRoot(for: root))
         }
 
         // A bundled engine without a venv can still run if the user installed
@@ -157,6 +169,13 @@ enum PythonLocator {
     }
 
     // MARK: - Interpreter
+
+    private static func pythonInVenv(at venv: String) -> String? {
+        let fm = FileManager.default
+        return ["\(venv)/bin/python3", "\(venv)/bin/python"].first {
+            fm.isExecutableFile(atPath: $0)
+        }
+    }
 
     private static func venvPython(in root: String) -> String? {
         let fm = FileManager.default

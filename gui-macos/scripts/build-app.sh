@@ -24,20 +24,6 @@ CONTENTS="$APP/Contents"
 MACOS_DIR="$CONTENTS/MacOS"
 RESOURCES="$CONTENTS/Resources"
 ENGINE="$RESOURCES/engine"
-IOS_SOURCE="$REPO/EmLoadiOS"
-
-for item in AltStore.xcodeproj AltStore AltWidget Shared SideBackup SideStore Dependencies xcconfigs Makefile Build.xcconfig SideStore.conf; do
-    if [[ ! -e "$IOS_SOURCE/$item" ]]; then
-        echo "error: EmLoadiOS/$item is required to package the iOS setup builder." >&2
-        exit 1
-    fi
-done
-for package in SideSign minimuxer; do
-    if [[ ! -f "$IOS_SOURCE/Dependencies/$package/Package.swift" ]]; then
-        echo "error: EmLoadiOS/Dependencies/$package is missing. Run 'git -C EmLoadiOS submodule update --init --recursive'." >&2
-        exit 1
-    fi
-done
 
 HOST="$(uname -m)"
 if [[ -z "${ARCHS:-}" ]]; then
@@ -82,16 +68,7 @@ mkdir -p "$MACOS_DIR" "$RESOURCES" "$ENGINE"
 cp "$BIN" "$MACOS_DIR/EmLoadMac"
 cp "$PKG/Resources/Info.plist" "$CONTENTS/Info.plist"
 
-# Ship the EmLoad iOS Xcode project so the macOS setup page can make a fresh,
-# local Xcode build for each install, including from the packaged app.
-IOS_PROJECT="$RESOURCES/EmLoadiOS"
-mkdir -p "$IOS_PROJECT"
-for item in AltStore.xcodeproj AltStore AltWidget Shared SideBackup SideStore Dependencies xcconfigs Makefile Build.xcconfig SideStore.conf; do
-    ditto "$IOS_SOURCE/$item" "$IOS_PROJECT/$item"
-done
-for package in SideSign minimuxer; do
-    rm -f "$IOS_PROJECT/Dependencies/$package/.git"
-done
+# EmLoadiOS is intentionally not bundled; its pages stay hidden in the macOS UI.
 
 # Release builds stamp the full tag (0.1.0-beta2) so the in-app updater can
 # tell this copy from a later GitHub pre-release. Local builds leave it unset
@@ -105,9 +82,12 @@ if [[ -n "${EMLOAD_RELEASE:-}" ]]; then
     fi
 fi
 
-# Sidebar brand mark (see UI/BrandMark.swift).
+# Sidebar brand mark (see UI/BrandMark.swift): light and dark appearances.
 if [[ -f "$PKG/Resources/E.png" ]]; then
     cp "$PKG/Resources/E.png" "$RESOURCES/E.png"
+fi
+if [[ -f "$PKG/Resources/E Dark.png" ]]; then
+    cp "$PKG/Resources/E Dark.png" "$RESOURCES/E Dark.png"
 fi
 
 # Ship the engine source with the app. Running from the bundle still needs a
@@ -162,11 +142,40 @@ if [[ "${EMLOAD_SKIP_ZSIGN_INSTALL:-0}" != "1" ]]; then
     fi
 fi
 
-if [[ -f "$PKG/Resources/EmLoad.icns" ]]; then
+# macOS 26 layered app icon. The Icon Composer bundle compiles to Assets.car
+# (used when CFBundleIconName is set) plus a classic EmLoad.icns fallback for
+# older macOS. A checkout without Xcode, or without the .icon source, keeps the
+# committed EmLoad.icns.
+ICON_BUNDLE="$PKG/Resources/EmLoad.icon"
+ACTOOL="$(xcrun --find actool 2>/dev/null || true)"
+if [[ -d "$ICON_BUNDLE" && -n "$ACTOOL" ]]; then
+    echo "==> Compiling layered app icon"
+    ICON_OUT="$(mktemp -d "${TMPDIR:-/tmp}/emload-icon.XXXXXX")"
+    if "$ACTOOL" "$ICON_BUNDLE" \
+        --compile "$ICON_OUT" \
+        --app-icon EmLoad \
+        --enable-on-demand-resources NO \
+        --development-region en \
+        --target-device mac \
+        --platform macosx \
+        --enable-icon-stack-fallback-generation=disabled \
+        --include-all-app-icons \
+        --minimum-deployment-target 11.0 \
+        --output-partial-info-plist "$ICON_OUT/IconInfo.plist" >/dev/null 2>&1 \
+        && [[ -f "$ICON_OUT/Assets.car" && -f "$ICON_OUT/EmLoad.icns" ]]; then
+        cp "$ICON_OUT/Assets.car" "$RESOURCES/Assets.car"
+        cp "$ICON_OUT/EmLoad.icns" "$RESOURCES/EmLoad.icns"
+        /usr/libexec/PlistBuddy -c "Set :CFBundleIconName EmLoad" "$CONTENTS/Info.plist" 2>/dev/null || \
+            /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string EmLoad" "$CONTENTS/Info.plist"
+    else
+        echo "warning: could not compile EmLoad.icon; using the committed .icns." >&2
+    fi
+    rm -rf "$ICON_OUT"
+elif [[ -f "$PKG/Resources/EmLoad.icns" ]]; then
     cp "$PKG/Resources/EmLoad.icns" "$RESOURCES/EmLoad.icns"
-    /usr/libexec/PlistBuddy -c "Set :CFBundleIconFile EmLoad" "$CONTENTS/Info.plist" 2>/dev/null || \
-        /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string EmLoad" "$CONTENTS/Info.plist"
 fi
+/usr/libexec/PlistBuddy -c "Set :CFBundleIconFile EmLoad" "$CONTENTS/Info.plist" 2>/dev/null || \
+    /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string EmLoad" "$CONTENTS/Info.plist"
 
 # Ad-hoc signing is enough for local use. Apple silicon refuses an unsigned
 # bundle; Intel macOS accepts it, but signing keeps one bundle valid on both.

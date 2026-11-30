@@ -113,6 +113,7 @@ struct IPAStoreView: View {
     @State private var status = "Loading trusted app sources…"
     @State private var failed = false
     @State private var customSources = Self.savedSources()
+    @State private var removedBuiltInIDs = AppSources.removedBuiltInIDs()
     @State private var showSourceManager = false
     @State private var showFilterPopover = false
     @State private var selectedApp: StoreApp?
@@ -128,7 +129,7 @@ struct IPAStoreView: View {
         ),
         StoreSource(
             id: "altstore",
-            name: "AltStore",
+            name: "MikeBuildsApps",
             url: URL(string: "https://mikevillarroel.github.io/mikebuilds-source/source.json")!
         ),
         StoreSource(
@@ -143,7 +144,11 @@ struct IPAStoreView: View {
         ),
     ]
 
-    private var sources: [StoreSource] { Self.builtInSources + customSources }
+    private var builtInSources: [StoreSource] {
+        Self.builtInSources.filter { !removedBuiltInIDs.contains($0.id) }
+    }
+
+    private var sources: [StoreSource] { builtInSources + customSources }
 
     private let columns = [GridItem(.adaptive(minimum: 310), spacing: 14)]
 
@@ -269,9 +274,12 @@ struct IPAStoreView: View {
             Self.saveSources(updatedSources)
             Task { await loadCatalog() }
         }
+        .onChange(of: removedBuiltInIDs) { _ in
+            Task { await loadCatalog() }
+        }
         .sheet(isPresented: $showSourceManager) {
             StoreSourceManagerView(
-                builtInSources: Self.builtInSources,
+                builtInSources: builtInSources,
                 customSources: $customSources,
                 onAddSource: fetchSource
             )
@@ -789,14 +797,14 @@ struct IPAStoreView: View {
     }
 
     private static func savedSources() -> [StoreSource] {
-        guard let data = UserDefaults.standard.data(forKey: "IPAStoreCustomSources"),
+        guard let data = UserDefaults.standard.data(forKey: AppSources.customSourcesKey),
               let sources = try? JSONDecoder().decode([StoreSource].self, from: data) else { return [] }
         return sources
     }
 
     private static func saveSources(_ sources: [StoreSource]) {
         guard let data = try? JSONEncoder().encode(sources) else { return }
-        UserDefaults.standard.set(data, forKey: "IPAStoreCustomSources")
+        UserDefaults.standard.set(data, forKey: AppSources.customSourcesKey)
     }
 }
 

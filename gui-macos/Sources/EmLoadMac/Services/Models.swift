@@ -231,6 +231,7 @@ struct SettingsSnapshot {
     var signedDir = ""
     var keepSigned = false
     var emstoreServer = false
+    var autoRefresh = true
     var dataDir = ""
     var configFile = ""
 
@@ -241,6 +242,7 @@ struct SettingsSnapshot {
         signedDir = JSON.string(dictionary["signed_dir"]) ?? ""
         keepSigned = JSON.bool(dictionary["keep_signed"]) ?? false
         emstoreServer = JSON.bool(dictionary["emstore_server"]) ?? false
+        autoRefresh = JSON.bool(dictionary["auto_refresh"]) ?? true
         dataDir = JSON.string(dictionary["data_dir"]) ?? ""
         configFile = JSON.string(dictionary["config_file"]) ?? ""
     }
@@ -366,6 +368,25 @@ struct DoctorCheck: Identifiable {
                 message: JSON.string(row["message"]) ?? ""
             )
         }
+    }
+}
+
+// MARK: - Sources
+
+/// Source preferences shared by the Sources and Store tabs.
+enum AppSources {
+    static let customSourcesKey = "IPAStoreCustomSources"
+    private static let removedBuiltInsKey = "IPAStoreRemovedBuiltIns"
+
+    static func removedBuiltInIDs(defaults: UserDefaults = .standard) -> Set<String> {
+        guard let data = defaults.data(forKey: removedBuiltInsKey),
+              let ids = try? JSONDecoder().decode(Set<String>.self, from: data) else { return [] }
+        return ids
+    }
+
+    static func saveRemovedBuiltInIDs(_ ids: Set<String>, defaults: UserDefaults = .standard) {
+        guard let data = try? JSONEncoder().encode(ids) else { return }
+        defaults.set(data, forKey: removedBuiltInsKey)
     }
 }
 

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Regenerate Resources/EmLoad.icns from Resources/E.png.
+"""Regenerate Resources/EmLoad.icns from an EmLoad mark.
 
-Run this after changing E.png:
+Defaults to Resources/E.png; pass a file name in Resources to use another
+variant, e.g. the dark mark for a dark Dock/Finder icon:
 
-    ../.venv/bin/python scripts/make-icon.py
+    ../venv/bin/python scripts/make-icon.py 'E Dark.png'
 
-The source art is a full-bleed rounded tile, so it is scaled to Apple's icon
-grid (824 of a 1024 canvas, centred) to line up with other macOS icons in the
-Dock and Finder. Requires Pillow; the generated .icns is committed, so a normal
+The source art is the full EmLoad mark, so it is scaled to Apple's icon grid
+(824 of a 1024 canvas, centred) to line up with other macOS icons in the Dock
+and Finder. Requires Pillow; the generated .icns is committed, so a normal
 build never needs this script.
 """
 from __future__ import annotations
@@ -20,11 +21,11 @@ from pathlib import Path
 try:
     from PIL import Image
 except ImportError:  # pragma: no cover - developer convenience only
-    sys.exit("Pillow is required: ../.venv/bin/pip install pillow")
+    sys.exit("Pillow is required: ../venv/bin/pip install pillow")
 
 HERE = Path(__file__).resolve().parent.parent
 RESOURCES = HERE / "Resources"
-SOURCE = RESOURCES / "E.png"
+SOURCE = RESOURCES / (sys.argv[1] if len(sys.argv) > 1 else "E.png")
 ICONSET = RESOURCES / "EmLoad.iconset"
 ICNS = RESOURCES / "EmLoad.icns"
 

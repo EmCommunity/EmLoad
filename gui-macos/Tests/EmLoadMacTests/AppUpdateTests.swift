@@ -138,6 +138,58 @@ final class AppUpdateTests: XCTestCase {
         ))
     }
 
+    func testTierFiltersReleasesToTheSelectedChannel() throws {
+        let json = """
+        [
+          {
+            "tag_name": "v0.2.0",
+            "name": "EmLoad 0.2.0",
+            "prerelease": false,
+            "draft": false,
+            "html_url": "https://github.com/EmTechFlagship/EmLoadServer/releases/tag/v0.2.0",
+            "assets": [{"name": "EmLoad-0.2.0-macos.zip", "browser_download_url": "https://github.com/EmTechFlagship/EmLoadServer/releases/download/v0.2.0/EmLoad-0.2.0-macos.zip"}]
+          },
+          {
+            "tag_name": "v27.3.0-canarybeta1",
+            "name": "EmLoad Canary Beta 1",
+            "prerelease": true,
+            "draft": false,
+            "html_url": "https://github.com/EmTechFlagship/EmLoadServer/releases/tag/v27.3.0-canarybeta1",
+            "assets": [{"name": "EmLoad-27.3.0-canarybeta1-macos.zip", "browser_download_url": "https://github.com/EmTechFlagship/EmLoadServer/releases/download/v27.3.0-canarybeta1/EmLoad-27.3.0-canarybeta1-macos.zip"}]
+          }
+        ]
+        """
+        let releases = try AppUpdateChecker.parseReleases(json.data(using: .utf8)!)
+
+        let stable = AppUpdateChecker.select(
+            releases: releases,
+            current: ReleaseVersion.parse("0.1.0")!,
+            architecture: "arm64",
+            tier: .stable
+        )
+        XCTAssertEqual(stable?.version.description, "0.2.0")
+
+        let canary = AppUpdateChecker.select(
+            releases: releases,
+            current: ReleaseVersion.parse("27.3.0-canarybeta0")!,
+            architecture: "arm64",
+            tier: .canary
+        )
+        XCTAssertEqual(canary?.version.description, "27.3.0-canarybeta1")
+    }
+
+    func testAppTierFromReceiptAndReleaseStamp() {
+        XCTAssertEqual(AppTier(tier: "canary", release: nil), .canary)
+        XCTAssertEqual(AppTier(tier: nil, release: "27.3.0-canarybeta1"), .canary)
+        XCTAssertEqual(AppTier(tier: nil, release: "0.2.0-beta2"), .beta)
+        XCTAssertEqual(AppTier(tier: nil, release: "0.2.0"), .stable)
+
+        XCTAssertTrue(AppTier.canary.matches(ReleaseVersion.parse("27.3.0-canarybeta1")!))
+        XCTAssertFalse(AppTier.beta.matches(ReleaseVersion.parse("27.3.0-canarybeta1")!))
+        XCTAssertTrue(AppTier.beta.matches(ReleaseVersion.parse("0.2.0-beta2")!))
+        XCTAssertFalse(AppTier.stable.matches(ReleaseVersion.parse("0.2.0-beta2")!))
+    }
+
     private let fixture = """
     [
       {

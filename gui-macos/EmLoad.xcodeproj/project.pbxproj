@@ -1,0 +1,440 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		3A0000000000000000000001 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000001 /* AppState.swift */; };
+		3A0000000000000000000002 /* AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000002 /* AccountView.swift */; };
+		3A0000000000000000000003 /* DevicesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000003 /* DevicesView.swift */; };
+		3A0000000000000000000004 /* DiagnosticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000004 /* DiagnosticsView.swift */; };
+		3A0000000000000000000006 /* IPAStoreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000006 /* IPAStoreView.swift */; };
+		3A0000000000000000000007 /* JitView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000007 /* JitView.swift */; };
+		3A0000000000000000000008 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000008 /* LibraryView.swift */; };
+		3A000000000000000000000A /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A000000000000000000000A /* SettingsView.swift */; };
+		3A000000000000000000000B /* SideloadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A000000000000000000000B /* SideloadView.swift */; };
+		3A000000000000000000000D /* AppUpdate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A000000000000000000000D /* AppUpdate.swift */; };
+		3A000000000000000000000E /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A000000000000000000000E /* Models.swift */; };
+		3A0000000000000000000010 /* PythonLocator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000010 /* PythonLocator.swift */; };
+		3A0000000000000000000011 /* RPCClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000011 /* RPCClient.swift */; };
+		3A0000000000000000000012 /* BrandMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000012 /* BrandMark.swift */; };
+		3A0000000000000000000013 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000013 /* Components.swift */; };
+		3A0000000000000000000014 /* Glass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000014 /* Glass.swift */; };
+		3A0000000000000000000015 /* LoginSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000015 /* LoginSheet.swift */; };
+		3A0000000000000000000016 /* LogSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000016 /* LogSheet.swift */; };
+		3A0000000000000000000017 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000017 /* RootView.swift */; };
+		3A0000000000000000000018 /* SettingsWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000018 /* SettingsWindow.swift */; };
+		3A0000000000000000000019 /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000019 /* SidebarView.swift */; };
+		3A000000000000000000001A /* UpdateSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A000000000000000000001A /* UpdateSheet.swift */; };
+		3A000000000000000000001F /* WhatsNewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A000000000000000000001F /* WhatsNewView.swift */; };
+		3A0000000000000000000020 /* SourcesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0000000000000000000020 /* SourcesView.swift */; };
+		3A000000000000000000001B /* E.png in Resources */ = {isa = PBXBuildFile; fileRef = 1A000000000000000000001A /* E.png */; };
+		3A000000000000000000001E /* E Dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 1A000000000000000000001C /* E Dark.png */; };
+		3A000000000000000000001C /* EmLoad.icns in Resources */ = {isa = PBXBuildFile; fileRef = 1A000000000000000000001B /* EmLoad.icns */; };
+		3A000000000000000000001D /* EmLoadServerKit in Frameworks */ = {isa = PBXBuildFile; productRef = 1A000000000000000000000E /* EmLoadServerKit */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		1A0000000000000000000005 /* EmLoad.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EmLoad.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		1A0000000000000000000019 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		1A000000000000000000001A /* E.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = E.png; sourceTree = "<group>"; };
+		1A000000000000000000001C /* E Dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "E Dark.png"; sourceTree = "<group>"; };
+		1A000000000000000000001B /* EmLoad.icns */ = {isa = PBXFileReference; lastKnownFileType = file.icns; path = EmLoad.icns; sourceTree = "<group>"; };
+		2A0000000000000000000001 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
+		2A0000000000000000000002 /* AccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountView.swift; sourceTree = "<group>"; };
+		2A0000000000000000000003 /* DevicesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevicesView.swift; sourceTree = "<group>"; };
+		2A0000000000000000000004 /* DiagnosticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsView.swift; sourceTree = "<group>"; };
+		2A0000000000000000000006 /* IPAStoreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPAStoreView.swift; sourceTree = "<group>"; };
+		2A0000000000000000000007 /* JitView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JitView.swift; sourceTree = "<group>"; };
+		2A0000000000000000000008 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		2A000000000000000000000A /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		2A000000000000000000000B /* SideloadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SideloadView.swift; sourceTree = "<group>"; };
+		2A000000000000000000000D /* AppUpdate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUpdate.swift; sourceTree = "<group>"; };
+		2A000000000000000000000E /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		2A0000000000000000000010 /* PythonLocator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PythonLocator.swift; sourceTree = "<group>"; };
+		2A0000000000000000000011 /* RPCClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RPCClient.swift; sourceTree = "<group>"; };
+		2A0000000000000000000012 /* BrandMark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrandMark.swift; sourceTree = "<group>"; };
+		2A0000000000000000000013 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		2A0000000000000000000014 /* Glass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Glass.swift; sourceTree = "<group>"; };
+		2A0000000000000000000015 /* LoginSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginSheet.swift; sourceTree = "<group>"; };
+		2A0000000000000000000016 /* LogSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogSheet.swift; sourceTree = "<group>"; };
+		2A0000000000000000000017 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		2A0000000000000000000018 /* SettingsWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindow.swift; sourceTree = "<group>"; };
+		2A0000000000000000000019 /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
+		2A000000000000000000001A /* UpdateSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateSheet.swift; sourceTree = "<group>"; };
+		2A000000000000000000001F /* WhatsNewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsNewView.swift; sourceTree = "<group>"; };
+		2A0000000000000000000020 /* SourcesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourcesView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		1A0000000000000000000016 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3A000000000000000000001D /* EmLoadServerKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		1A0000000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				1A0000000000000000000006 /* Sources */,
+				1A000000000000000000000B /* Resources */,
+				1A000000000000000000000C /* Frameworks */,
+				1A0000000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		1A0000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				1A0000000000000000000005 /* EmLoad.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		1A0000000000000000000006 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				1A0000000000000000000007 /* EmLoadMac */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		1A0000000000000000000007 /* EmLoadMac */ = {
+			isa = PBXGroup;
+			children = (
+				2A0000000000000000000001 /* AppState.swift */,
+				1A0000000000000000000008 /* Pages */,
+				1A0000000000000000000009 /* Services */,
+				1A000000000000000000000A /* UI */,
+			);
+			path = EmLoadMac;
+			sourceTree = "<group>";
+		};
+		1A0000000000000000000008 /* Pages */ = {
+			isa = PBXGroup;
+			children = (
+				2A0000000000000000000002 /* AccountView.swift */,
+				2A0000000000000000000003 /* DevicesView.swift */,
+				2A0000000000000000000004 /* DiagnosticsView.swift */,
+				2A0000000000000000000006 /* IPAStoreView.swift */,
+				2A0000000000000000000007 /* JitView.swift */,
+				2A0000000000000000000008 /* LibraryView.swift */,
+				2A000000000000000000000A /* SettingsView.swift */,
+				2A000000000000000000000B /* SideloadView.swift */,
+				2A0000000000000000000020 /* SourcesView.swift */,
+			);
+			path = Pages;
+			sourceTree = "<group>";
+		};
+		1A0000000000000000000009 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				2A000000000000000000000D /* AppUpdate.swift */,
+				2A000000000000000000000E /* Models.swift */,
+				2A0000000000000000000010 /* PythonLocator.swift */,
+				2A0000000000000000000011 /* RPCClient.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		1A000000000000000000000A /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				2A0000000000000000000012 /* BrandMark.swift */,
+				2A0000000000000000000013 /* Components.swift */,
+				2A0000000000000000000014 /* Glass.swift */,
+				2A0000000000000000000015 /* LoginSheet.swift */,
+				2A0000000000000000000016 /* LogSheet.swift */,
+				2A0000000000000000000017 /* RootView.swift */,
+				2A0000000000000000000018 /* SettingsWindow.swift */,
+				2A0000000000000000000019 /* SidebarView.swift */,
+				2A000000000000000000001A /* UpdateSheet.swift */,
+				2A000000000000000000001F /* WhatsNewView.swift */,
+			);
+			path = UI;
+			sourceTree = "<group>";
+		};
+		1A000000000000000000000B /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				1A0000000000000000000019 /* Info.plist */,
+				1A000000000000000000001A /* E.png */,
+				1A000000000000000000001C /* E Dark.png */,
+				1A000000000000000000001B /* EmLoad.icns */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		1A000000000000000000000C /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		1A0000000000000000000004 /* EmLoad */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1A0000000000000000000010 /* Build configuration list for PBXNativeTarget "EmLoad" */;
+			buildPhases = (
+				1A0000000000000000000015 /* Sources */,
+				1A0000000000000000000016 /* Frameworks */,
+				1A0000000000000000000017 /* Resources */,
+				1A0000000000000000000018 /* Bundle Python engine */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = EmLoad;
+			packageProductDependencies = (
+				1A000000000000000000000E /* EmLoadServerKit */,
+			);
+			productName = EmLoad;
+			productReference = 1A0000000000000000000005 /* EmLoad.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		1A0000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2630;
+				TargetAttributes = {
+					1A0000000000000000000004 = {
+						CreatedOnToolsVersion = 26.3;
+					};
+				};
+			};
+			buildConfigurationList = 1A000000000000000000000F /* Build configuration list for PBXProject "EmLoad" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 1A0000000000000000000002;
+			packageReferences = (
+				1A000000000000000000000D /* EmLoadServer */,
+			);
+			productRefGroup = 1A0000000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				1A0000000000000000000004 /* EmLoad */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		1A0000000000000000000017 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3A000000000000000000001B /* E.png in Resources */,
+				3A000000000000000000001E /* E Dark.png in Resources */,
+				3A000000000000000000001C /* EmLoad.icns in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		1A0000000000000000000018 /* Bundle Python engine */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Bundle Python engine";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\nREPO=\"$(cd \"${SRCROOT}/..\" && pwd)\"\nRESOURCES=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\nENGINE=\"${RESOURCES}/engine\"\nmkdir -p \"${ENGINE}\"\nrsync -a --exclude '.DS_Store' --exclude '__pycache__' --exclude '*.pyc' \"${REPO}/emload/\" \"${ENGINE}/emload/\"\nfor f in pyproject.toml requirements.txt README.md; do\n  if [ -f \"${REPO}/${f}\" ]; then cp \"${REPO}/${f}\" \"${ENGINE}/${f}\"; fi\ndone\necho \"${REPO}\" > \"${RESOURCES}/engine-root.txt\"\nZSIGN=\"${HOME}/Library/Application Support/EmLoad/bin/zsign\"\nif [ -x \"${ZSIGN}\" ]; then\n  cp \"${ZSIGN}\" \"${RESOURCES}/zsign\"\n  chmod 755 \"${RESOURCES}/zsign\"\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		1A0000000000000000000015 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3A0000000000000000000001 /* AppState.swift in Sources */,
+				3A0000000000000000000002 /* AccountView.swift in Sources */,
+				3A0000000000000000000003 /* DevicesView.swift in Sources */,
+				3A0000000000000000000004 /* DiagnosticsView.swift in Sources */,
+				3A0000000000000000000006 /* IPAStoreView.swift in Sources */,
+				3A0000000000000000000007 /* JitView.swift in Sources */,
+				3A0000000000000000000008 /* LibraryView.swift in Sources */,
+				3A000000000000000000000A /* SettingsView.swift in Sources */,
+				3A000000000000000000000B /* SideloadView.swift in Sources */,
+				3A000000000000000000000D /* AppUpdate.swift in Sources */,
+				3A000000000000000000000E /* Models.swift in Sources */,
+				3A0000000000000000000010 /* PythonLocator.swift in Sources */,
+				3A0000000000000000000011 /* RPCClient.swift in Sources */,
+				3A0000000000000000000012 /* BrandMark.swift in Sources */,
+				3A0000000000000000000013 /* Components.swift in Sources */,
+				3A0000000000000000000014 /* Glass.swift in Sources */,
+				3A0000000000000000000015 /* LoginSheet.swift in Sources */,
+				3A0000000000000000000016 /* LogSheet.swift in Sources */,
+				3A0000000000000000000017 /* RootView.swift in Sources */,
+				3A0000000000000000000018 /* SettingsWindow.swift in Sources */,
+				3A0000000000000000000019 /* SidebarView.swift in Sources */,
+				3A000000000000000000001A /* UpdateSheet.swift in Sources */,
+				3A000000000000000000001F /* WhatsNewView.swift in Sources */,
+				3A0000000000000000000020 /* SourcesView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		1A0000000000000000000011 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		1A0000000000000000000012 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		1A0000000000000000000013 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 8;
+				ENABLE_HARDENED_RUNTIME = NO;
+				EXECUTABLE_NAME = EmLoadMac;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.emload.mac;
+				PRODUCT_NAME = EmLoad;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		1A0000000000000000000014 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 8;
+				ENABLE_HARDENED_RUNTIME = NO;
+				EXECUTABLE_NAME = EmLoadMac;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.emload.mac;
+				PRODUCT_NAME = EmLoad;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1A000000000000000000000F /* Build configuration list for PBXProject "EmLoad" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1A0000000000000000000011 /* Debug */,
+				1A0000000000000000000012 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		1A0000000000000000000010 /* Build configuration list for PBXNativeTarget "EmLoad" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1A0000000000000000000013 /* Debug */,
+				1A0000000000000000000014 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		1A000000000000000000000D /* EmLoadServer */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../EmLoadServer;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		1A000000000000000000000E /* EmLoadServerKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1A000000000000000000000D /* EmLoadServer */;
+			productName = EmLoadServerKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 1A0000000000000000000001 /* Project object */;
+}

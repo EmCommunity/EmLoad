@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct DiagnosticsView: View {
+    /// Settings embeds this page inside its own scroll container and header.
+    var embedded = false
+
     @EnvironmentObject private var state: AppState
 
     @State private var checks: [DoctorCheck] = []
@@ -9,64 +12,84 @@ struct DiagnosticsView: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        PageScroll {
-            PageHeader(
-                title: "Diagnostics",
-                subtitle: "Checks Python packages, usbmuxd, Anisette, signing and the data folder."
-            ) {
-                Button {
-                    Task { await run() }
-                } label: {
-                    Label("Run checks", systemImage: "stethoscope")
-                }
-                .emPrimaryButton()
-                .disabled(running)
-            }
-
-            GlassPanel {
-                HStack(spacing: 10) {
-                    if running {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Image(systemName: summarySymbol)
-                            .foregroundStyle(summaryColor)
+        Group {
+            if embedded {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack {
+                        runChecksButton
+                        Spacer()
                     }
-                    Text(summary)
-                        .font(.callout.weight(.medium))
-                    Spacer()
-                    if !checks.isEmpty {
-                        Text("\(checks.filter { $0.status == "error" }.count) errors · \(checks.filter { $0.status == "warn" }.count) warnings")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    diagnosticsCards
                 }
-            }
-
-            if let errorMessage {
-                GlassPanel {
-                    Text(errorMessage)
-                        .font(.callout)
-                        .foregroundStyle(.red)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-
-            if !checks.isEmpty {
-                GlassPanel(padding: 8) {
-                    VStack(spacing: 0) {
-                        ForEach(Array(checks.enumerated()), id: \.element.id) { index, check in
-                            if index > 0 {
-                                Divider().opacity(0.3).padding(.leading, 48)
-                            }
-                            row(check)
-                        }
+            } else {
+                PageScroll {
+                    PageHeader(
+                        title: "Diagnostics",
+                        subtitle: "Checks Python packages, usbmuxd, Anisette, signing and the data folder."
+                    ) {
+                        runChecksButton
                     }
+                    diagnosticsCards
                 }
             }
         }
         .task(id: state.isReady) {
             if state.isReady { await run() }
+        }
+    }
+
+    private var runChecksButton: some View {
+        Button {
+            Task { await run() }
+        } label: {
+            Label("Run checks", systemImage: "stethoscope")
+        }
+        .emPrimaryButton()
+        .disabled(running)
+    }
+
+    @ViewBuilder
+    private var diagnosticsCards: some View {
+        GlassPanel {
+            HStack(spacing: 10) {
+                if running {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Image(systemName: summarySymbol)
+                        .foregroundStyle(summaryColor)
+                }
+                Text(summary)
+                    .font(.callout.weight(.medium))
+                Spacer()
+                if !checks.isEmpty {
+                    Text("\(checks.filter { $0.status == "error" }.count) errors · \(checks.filter { $0.status == "warn" }.count) warnings")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+
+        if let errorMessage {
+            GlassPanel {
+                Text(errorMessage)
+                    .font(.callout)
+                    .foregroundStyle(.red)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+
+        if !checks.isEmpty {
+            GlassPanel(padding: 8) {
+                VStack(spacing: 0) {
+                    ForEach(Array(checks.enumerated()), id: \.element.id) { index, check in
+                        if index > 0 {
+                            Divider().opacity(0.3).padding(.leading, 48)
+                        }
+                        row(check)
+                    }
+                }
+            }
         }
     }
 

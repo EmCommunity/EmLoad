@@ -45,6 +45,7 @@ gui-macos/dist/
 EmLoadServer/.build/
 EmLoadServer/.swiftpm/
 gui-macos/*.xcodeproj/
+!gui-macos/EmLoad.xcodeproj/
 *.xcworkspace/
 
 # EmLoadiOS (embedded repo, kept out of this repo for now)

@@ -1,18 +1,21 @@
 import AppKit
 import SwiftUI
 
-/// The EmLoad "E" mark from `Resources/E.png`.
+/// The EmLoad "E" mark from `Resources/E.png`, with a white-on-black variant
+/// at `Resources/E Dark.png` for dark appearances.
 ///
-/// The assembled `.app` copies the image into `Contents/Resources`, so a plain
-/// `Bundle.main` lookup is enough. If the image is missing (for example when
-/// running the raw SwiftPM binary without the bundle), the view falls back to
-/// the SF Symbol tile so the sidebar never shows an empty slot.
+/// The assembled `.app` copies both images into `Contents/Resources`, so a
+/// plain `Bundle.main` lookup is enough. If an image is missing (for example
+/// when running the raw SwiftPM binary without the bundle), the view falls back
+/// to the SF Symbol tile so the sidebar never shows an empty slot.
 struct BrandMark: View {
     var size: CGFloat = 38
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
         Group {
-            if let image = Self.bundledImage {
+            if let image = Self.image(for: colorScheme) {
                 Image(nsImage: image)
                     .resizable()
                     .interpolation(.high)
@@ -42,15 +45,25 @@ struct BrandMark: View {
         }
     }
 
-    private static let bundledImage: NSImage? = {
+    private static func image(for scheme: ColorScheme) -> NSImage? {
+        switch scheme {
+        case .dark: return darkImage ?? lightImage
+        default: return lightImage ?? darkImage
+        }
+    }
+
+    private static let lightImage = load("E")
+    private static let darkImage = load("E Dark")
+
+    private static func load(_ name: String) -> NSImage? {
         let candidates: [URL?] = [
-            Bundle.main.url(forResource: "E", withExtension: "png"),
-            Bundle.main.url(forResource: "E", withExtension: "png", subdirectory: "Resources"),
-            Bundle.main.resourceURL?.appendingPathComponent("E.png"),
+            Bundle.main.url(forResource: name, withExtension: "png"),
+            Bundle.main.url(forResource: name, withExtension: "png", subdirectory: "Resources"),
+            Bundle.main.resourceURL?.appendingPathComponent("\(name).png"),
         ]
         for case let url? in candidates {
             if let image = NSImage(contentsOf: url) { return image }
         }
         return nil
-    }()
+    }
 }

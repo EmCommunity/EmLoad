@@ -11,6 +11,9 @@ This folder builds the Windows release artifacts. There are three of them:
 Everything is **per-user** (`PrivilegesRequired=lowest`): no UAC prompt, no
 machine-wide changes, uninstall via **Settings → Apps**.
 
+For macOS, the root-level `.pkg` installer is built by
+`gui-macos/scripts/build-pkg.sh` — see [gui-macos/README.md](../gui-macos/README.md#macos-pkg-installer).
+
 ## Build
 
 ```powershell
@@ -49,7 +52,7 @@ self-contained (`WindowsPackageType=None`).
 | `-Prerelease` | `Beta 1` | "EmLoad 0.2.0 Beta 1" in Setup and Apps list |
 | `-OutputTag` | `<version>-<slug>` (`0.1.0-beta2`) | output file names |
 
-The Python side carries the matching PEP 440 version (`0.2.0b1` in
+The Python side carries the matching PEP 440 version (`0.2.0` in
 `pyproject.toml` and `emload/__init__.py`). Keep the two in sync when cutting a
 release.
 

@@ -55,8 +55,12 @@ struct PairCommand {
         executableURL: URL? = nil,
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) throws {
-        let pairTool = executableURL ?? URL(fileURLWithPath: "/usr/bin/env")
-        let commandPrefix = executableURL == nil ? ["idevicepair"] : []
+        // Finder-launched GUI apps inherit a minimal PATH that usually omits
+        // Homebrew/MacPorts, so resolve idevicepair explicitly before falling
+        // back to /usr/bin/env lookup.
+        let resolvedTool = executableURL ?? Self.findIDevicePair()
+        let pairTool = resolvedTool ?? URL(fileURLWithPath: "/usr/bin/env")
+        let commandPrefix = resolvedTool == nil ? ["idevicepair"] : []
 
         try runProcess(
             executable: pairTool,
@@ -77,13 +81,35 @@ struct PairCommand {
               size.intValue <= 1_048_576 else {
             throw PairCommandError.invalidPairingRecord(recordURL.path)
         }
-        let record = try Data(contentsOf: recordURL)
-        guard let propertyList = try? PropertyListSerialization.propertyList(from: record, options: [], format: nil),
-              propertyList is [String: Any] else {
+        var record = try Data(contentsOf: recordURL)
+        guard var plist = try? PropertyListSerialization.propertyList(
+            from: record, options: [.mutableContainers], format: nil
+        ) as? [String: Any] else {
             throw PairCommandError.invalidPairingRecord(recordURL.path)
         }
 
+        // libimobiledevice stores the record under the UDID filename but does
+        // not include a UDID key inside it. EmLoad iOS's pairing parser needs
+        // that key, so add it before exporting the private record.
+        if plist["UDID"] as? String == nil {
+            plist["UDID"] = udid
+            record = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+        }
+
         try writePrivateFile(record, to: outputURL)
+    }
+
+    private static func findIDevicePair() -> URL? {
+        let candidates = [
+            "/opt/local/bin/idevicepair",
+            "/usr/local/bin/idevicepair",
+            "/opt/homebrew/bin/idevicepair",
+            "/usr/bin/idevicepair"
+        ]
+        for path in candidates where FileManager.default.isExecutableFile(atPath: path) {
+            return URL(fileURLWithPath: path)
+        }
+        return nil
     }
 
     private func pairingRecordURL(environment: [String: String]) throws -> URL {

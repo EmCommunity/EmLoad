@@ -49,6 +49,23 @@ and read/write the user's Application Support folder.
 RUN=1 ./scripts/build-app.sh    # build, sign and launch
 ```
 
+`EmLoad.xcodeproj` builds the same app directly from Xcode (or `xcodebuild`),
+including the bundled Python engine and `zsign`:
+
+```bash
+xcodebuild -project EmLoad.xcodeproj -scheme EmLoad -configuration Release \
+  -derivedDataPath build/XcodeDerivedData ONLY_ACTIVE_ARCH=YES build
+```
+
+Settings live in their own window now. Open them from **EmLoad → Settings…**
+(⌘,) in the menu bar.
+
+**Refresh expiring apps on launch** (Settings → General, on by default) re-signs
+and reinstalls apps with 0 days left when the app opens. The Apple ID that
+signed the app and its device must be available; progress is written to the
+activity log. Turn it off with `auto_refresh: false` in `config.json` or the
+toggle.
+
 ### Beta release builds
 
 Pushing a versioned beta tag (for example, `v0.1.0-beta1`) runs the
@@ -63,14 +80,66 @@ app bundle directly. The app is ad-hoc signed, not notarized. Use only on
 macOS 26 or newer, and follow the setup instructions above for the Python
 engine requirements.
 
-Each time the packaged app opens, it asks GitHub for a newer release and
-includes pre-releases (a stable "latest" check would skip betas). When a
-newer build exists, EmLoad offers to download the macOS archive, replace
-this `EmLoad.app`, and reopen. The release build stamps `EmLoadRelease` in
-the bundle (for example `0.1.0-rc1`) so a later pre-release compares as newer.
-Updates start with RC 1; beta tags are not offered.
-Set `EMLOAD_SKIP_UPDATES=1` to skip that automatic check. Check for Updates
-in the application menu runs the same check on demand.
+Each time the packaged app opens, it asks GitHub for a newer release. The
+channel comes from EmLoader's `install-receipt.json` (`tier`, or the
+`EmLoadRelease` stamp on older receipts): a Stable install is only offered
+Stable releases, a Beta install only Beta tags, and a Canary install only
+Canary tags. Set `EMLOAD_RECEIPT` to override the receipt path.
+
+When a newer build exists in that channel, EmLoad presents an OTA Update
+splash. **Update Now** downloads the macOS archive and installs it without
+further clicks; the splash shows download progress and the installing state.
+EmLoad then quits and a detached replacer swaps in the new `EmLoad.app` and
+reopens it. The new launch reads the handoff written before the restart and
+opens the "What's New" sheet for the installed version. If the app bundle is
+not writable, the archive is saved to Downloads instead. The release build
+stamps `EmLoadRelease` in the bundle (for example `27.3.0-canarybeta1`) so a
+later pre-release compares as newer. Updates start with RC 1; older betas are
+not offered. Set `EMLOAD_SKIP_UPDATES=1` to skip the automatic check. Check for
+Updates in the application menu runs the same check on demand.
+
+### macOS PKG installer
+
+Releases ship as a root-level installer package. It bundles the app,
+Python 3.12 and a ready-made venv, so the engine works on a clean Mac without
+a checkout or `pip install`:
+
+```bash
+./scripts/build-pkg.sh                          # -> dist/EmLoad-27.3.0-canarybeta1-macos.pkg
+VERSION=1.2.3 CHANNEL='RC 2' ./scripts/build-pkg.sh
+```
+
+The package installs to:
+
+```
+/Applications/EmLoad.app
+/Library/Frameworks/Python.framework/Versions/3.12
+/Library/Application Support/EmLoad/venv
+```
+
+`PythonLocator` falls back to that venv when no checkout is present. The venv
+is created with `--copies` and its embedded paths are rebased to the absolute
+locations above, so it is not relocatable — rebuild the package to change its
+contents.
+
+| Input | Default | Purpose |
+| --- | --- | --- |
+| `VERSION` | `27.3.0` | Package and bundle version |
+| `CHANNEL` | `Canary Beta 1` (empty = Stable) | Adds a `-slug` to the file name and `EmLoadRelease` |
+| `BUILD_NUMBER` | `9` | `CFBundleVersion` |
+| `SKIP_APP_BUILD=1` | off | Reuse `dist/EmLoad.app`, only restamp and package |
+| `PYTHON_FRAMEWORK_SOURCE` | local framework | Extracted `Versions/3.12` directory to bundle |
+| `VENV_SOURCE` | created with pip | Ready-made venv to copy |
+
+The `.pkg` is ad-hoc signed at the app level and not notarized, so Gatekeeper
+may ask you to open it with a right-click on a fresh Mac. To uninstall, delete
+`/Applications/EmLoad.app` and `/Library/Application Support/EmLoad`; leave
+the shared Python framework in place.
+
+`.github/workflows/build-macos-installer.yml` builds the same package on
+`macos-latest`. **Actions → Build macOS installer (PKG) → Run workflow** takes
+a version, an optional channel and a build number; *publish* attaches the PKG
+to the matching GitHub release.
 
 The build script produces a universal app when both slices compile, and
 otherwise keeps the host architecture. It also compiles `zsign` (from
@@ -140,11 +209,13 @@ would pick, or set `EMLOAD_PYTHON` to the venv's `bin/python3`.
 
 ```
 gui-macos/
+├── EmLoad.xcodeproj        Xcode project (builds EmLoad.app directly)
 ├── Package.swift
 ├── Resources/
 │   ├── Info.plist
 │   └── E.png                   sidebar brand mark
 ├── scripts/build-app.sh
+├── scripts/build-pkg.sh        root-level .pkg installer (app + Python + venv)
 └── Sources/EmLoadMac/
     ├── AppState.swift            engine lifecycle, events, settings
     ├── Services/
@@ -157,6 +228,7 @@ gui-macos/
     │   ├── BrandMark.swift       E.png logo with an SF Symbol fallback
     │   ├── Components.swift      shared layout pieces
     │   ├── SidebarView.swift
+    │   ├── SettingsWindow.swift  settings window chrome
     │   ├── LoginSheet.swift      2FA sign-in
     │   └── LogSheet.swift
     └── Pages/

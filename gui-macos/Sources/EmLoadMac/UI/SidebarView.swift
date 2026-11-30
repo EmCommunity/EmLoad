@@ -3,10 +3,9 @@ import SwiftUI
 struct SidebarView: View {
     @Binding var section: AppSection
     @EnvironmentObject private var state: AppState
-    @EnvironmentObject private var membership: PatreonSubscription
 
     private var items: [AppSection] {
-        AppSection.visible(deviceConnected: !state.devices.isEmpty, membership: membership)
+        AppSection.visible(deviceConnected: !state.devices.isEmpty)
     }
 
     var body: some View {
@@ -53,7 +52,7 @@ private struct SidebarNavigationRow: View {
                 Image(systemName: item.icon)
                     .font(.system(size: 14, weight: .medium))
                     .frame(width: 18)
-                    .foregroundStyle(isMembershipSection ? Color.yellow : (selected ? EmTheme.label : EmTheme.secondary))
+                    .foregroundStyle(selected ? EmTheme.label : EmTheme.secondary)
                 Text(item.title)
                     .font(.system(size: 13, weight: .medium))
                     .lineLimit(1)
@@ -77,10 +76,6 @@ private struct SidebarNavigationRow: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .help(item.subtitle)
-    }
-
-    private var isMembershipSection: Bool {
-        item == .subscription || item == .plusBenefits || item == .proBenefits
     }
 }
 

@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import SwiftUI
 import EmLoadServerKit
@@ -20,15 +21,25 @@ final class AppState: ObservableObject {
     @Published var showLogin = false
     @Published var emstore: EmStoreStatus?
     @Published var availableUpdate: AppUpdate?
+    /// Channel recorded by EmLoader; OTA updates are filtered to this tier.
+    @Published var selectedTier: AppTier = .stable
+    /// Drives the OTA splash (available → downloading → installing → relaunch).
+    @Published var otaPhase: OTAUpdatePhase = .idle
     @Published var pendingIPAPath: String?
+    @Published var settingsTab: SettingsTab = .general
 
     private(set) var engine: RPCClient?
     private var started = false
     private var didAutoCheckForUpdate = false
+    private var didAutoRefreshOnLaunch = false
     private let logLimit = 2_000
 
     var logText: String {
         logs.joined(separator: "\n")
+    }
+
+    init() {
+        selectedTier = InstallReceipt.load().tier
     }
 
     // MARK: - Startup
@@ -73,6 +84,8 @@ final class AppState: ObservableObject {
             startupError = nil
             statusMessage = "Engine ready (emload \(engineVersion))"
             appendLog("Engine ready (emload \(engineVersion)).")
+            // Let the UI come up first: renewing signatures can take a while.
+            Task { await autoRefreshExpiredApps() }
         } catch {
             let message = error.localizedDescription
             startupError = message
@@ -95,17 +108,69 @@ final class AppState: ObservableObject {
 
         let current = ReleaseVersion.current()
         do {
-            if let update = try await AppUpdateChecker.latest(newerThan: current) {
+            if let update = try await AppUpdateChecker.latest(
+                newerThan: current,
+                tier: selectedTier
+            ) {
                 availableUpdate = update
-                appendLog("Update available: \(update.title)")
-                NotificationCenter.default.post(name: .emloadPresentUpdate, object: nil)
+                appendLog("Update available in \(selectedTier.displayName): \(update.title)")
+                otaPhase = .available(update)
             } else if interactive {
-                alertMessage = "EmLoad \(current.description) is up to date."
+                alertMessage = "EmLoad \(current.description) is up to date on the \(selectedTier.displayName) channel."
             }
         } catch {
             appendLog("Update check failed: \(error.localizedDescription)")
             if interactive {
                 alertMessage = "Could not check for updates. \(error.localizedDescription)"
+            }
+        }
+    }
+
+    // MARK: - OTA update splash
+
+    func dismissOTAUpdate() {
+        otaPhase = .idle
+        availableUpdate = nil
+    }
+
+    func retryOTAUpdate(_ update: AppUpdate) {
+        otaPhase = .available(update)
+        startOTAUpdate()
+    }
+
+    /// Downloads and installs with no further clicks. The splash shows each
+    /// phase; on success the app asks the detached replacer to relaunch it.
+    func startOTAUpdate() {
+        guard case .available(let update) = otaPhase else { return }
+        otaPhase = .downloading(update, 0)
+
+        let target = update
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            do {
+                let result = try await AppUpdateInstaller.apply(target) { fraction in
+                    Task { @MainActor [weak self] in
+                        guard let self else { return }
+                        if case .downloading(let current, _) = self.otaPhase, current == target {
+                            self.otaPhase = .downloading(current, fraction)
+                        }
+                    }
+                }
+                switch result {
+                case .relaunching:
+                    self.otaPhase = .installing(target)
+                    // The relaunched app reads this and opens What's New for
+                    // the version just installed.
+                    EmLoadUpdateHandoff.markPending(target.version.description)
+                    self.appendLog("Installing \(target.version.description); EmLoad will reopen.")
+                    try? await Task.sleep(nanoseconds: 800_000_000)
+                    NSApp.terminate(nil)
+                case .savedToDownloads(let url):
+                    self.otaPhase = .saved(target, url)
+                }
+            } catch {
+                self.otaPhase = .failed(target, error.localizedDescription)
+                self.appendLog("Update failed: \(error.localizedDescription)")
             }
         }
     }
@@ -116,6 +181,7 @@ final class AppState: ObservableObject {
         started = false
         startupError = nil
         isReady = false
+        didAutoRefreshOnLaunch = false
         statusMessage = "Starting the EmLoad engine…"
         Task { await initialize() }
     }
@@ -211,6 +277,100 @@ final class AppState: ObservableObject {
         } catch {
             appendLog("Account status unavailable: \(error.localizedDescription)")
         }
+    }
+
+    /// Re-signs and reinstalls apps whose signature has run out, the way
+    /// Sideloadly renews profiles when it opens. Runs once per launch and stays
+    /// quiet when nothing is due.
+    func autoRefreshExpiredApps() async {
+        guard !didAutoRefreshOnLaunch else { return }
+        didAutoRefreshOnLaunch = true
+        guard settings.autoRefresh else {
+            appendLog("Auto-refresh is off in Settings → General.")
+            return
+        }
+        guard engine != nil else { return }
+        guard account?.authenticated == true else {
+            appendLog("Auto-refresh skipped: no Apple ID is signed in.")
+            return
+        }
+
+        let due: [LibraryApp]
+        do {
+            // registry.records() annotates each app with days_left, rounded to
+            // two decimals; "0 days" means expired or about to expire.
+            let apps = LibraryApp.list(from: try await call("library.list"))
+            due = apps.filter { $0.expired || ($0.daysLeft ?? 1) <= 0 }
+        } catch {
+            appendLog("Auto-refresh could not list apps: \(error.localizedDescription)")
+            return
+        }
+        guard !due.isEmpty else { return }
+
+        let connected = Set(devices.map(\.udid))
+        var refreshed = 0
+        var failed = 0
+
+        for app in due {
+            if let udid = app.udid, !connected.isEmpty, !connected.contains(udid) {
+                appendLog("Auto-refresh skipped \(app.displayName): device not connected.")
+                continue
+            }
+
+            var params: [String: Any] = [
+                "bundleIds": [app.bundleId],
+                "keepSigned": settings.keepSigned,
+            ]
+            if !settings.signedDir.isEmpty {
+                params["signedDir"] = settings.signedDir
+            }
+
+            appendLog("Auto-refreshing \(app.displayName) (0 days left)…")
+            var lastStep = ""
+            do {
+                let raw = try await call(
+                    "library.refresh",
+                    params,
+                    onProgress: { update in
+                        guard let step = update.step, !step.isEmpty else { return }
+                        Task { @MainActor in
+                            guard step != lastStep else { return }
+                            lastStep = step
+                            self.appendLog("Auto-refresh \(app.displayName): \(step)")
+                        }
+                    },
+                    onLog: { message in
+                        Task { @MainActor in
+                            self.appendLog("Auto-refresh \(app.displayName): \(message)")
+                        }
+                    }
+                )
+                let rows = (JSON.dict(raw) ?? [:])["results"] as? [[String: Any]] ?? []
+                if rows.isEmpty {
+                    failed += 1
+                    appendLog("Auto-refresh \(app.displayName): no result from the engine.")
+                }
+                for row in rows {
+                    let status = JSON.string(row["status"]) ?? ""
+                    if status == "ok" {
+                        refreshed += 1
+                    } else {
+                        failed += 1
+                        let detail = JSON.string(row["error"]) ?? status
+                        appendLog("Auto-refresh \(app.displayName): \(detail)")
+                    }
+                }
+            } catch {
+                failed += 1
+                appendLog("Auto-refresh \(app.displayName) failed: \(error.localizedDescription)")
+            }
+        }
+
+        statusMessage = failed == 0
+            ? "Auto-refreshed \(refreshed) expired app(s)"
+            : "Auto-refresh: \(refreshed) renewed, \(failed) failed"
+        appendLog(statusMessage)
+        NotificationCenter.default.post(name: .emloadLibraryReload, object: nil)
     }
 
     func refreshEmStore() async {

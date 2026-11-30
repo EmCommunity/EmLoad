@@ -5,6 +5,18 @@ import SwiftUI
 struct EmLoadMacApp: App {
     @StateObject private var state = AppState()
 
+    /// Lets EmLoad iOS show that a Mac with EmLoad Desktop open is nearby.
+    private let desktopService: NetService = NetService(
+        domain: "local.",
+        type: "_emloaddesktop._tcp.",
+        name: "EmLoad Desktop",
+        port: 49_152
+    )
+
+    init() {
+        desktopService.publish()
+    }
+
     var body: some Scene {
         Window("EmLoad", id: "main") {
             RootView()
@@ -16,6 +28,10 @@ struct EmLoadMacApp: App {
         .commands {
             CommandGroup(replacing: .newItem) {}
             CommandGroup(after: .appInfo) {
+                Button("Settings…") {
+                    NotificationCenter.default.post(name: .emloadShowSettings, object: nil)
+                }
+                .keyboardShortcut(",", modifiers: .command)
                 Button("Check for Updates…") {
                     NotificationCenter.default.post(name: .emloadCheckForUpdates, object: nil)
                 }
@@ -35,14 +51,27 @@ struct EmLoadMacApp: App {
         .windowResizability(.contentMinSize)
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
+
+        Window("Settings", id: AppWindow.settings) {
+            SettingsWindow()
+                .environmentObject(state)
+                .background(SettingsWindowConfigurator())
+        }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 940, height: 680)
+        .windowResizability(.contentMinSize)
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
     }
 }
 
 enum AppWindow {
     static let update = "emload-update"
+    static let settings = "emload-settings"
 }
 
 extension Notification.Name {
+    static let emloadShowSettings = Notification.Name("EmLoadShowSettings")
     static let emloadShowDiagnostics = Notification.Name("EmLoadShowDiagnostics")
     static let emloadCheckForUpdates = Notification.Name("EmLoadCheckForUpdates")
     static let emloadPresentUpdate = Notification.Name("EmLoadPresentUpdate")
@@ -50,101 +79,65 @@ extension Notification.Name {
     static let emloadLibraryReload = Notification.Name("EmLoadLibraryReload")
 }
 
-enum AppSection: String, CaseIterable, Identifiable {
-    case subscription
-    case plusBenefits
-    case proBenefits
-    case devices
-    case iosSetup
-    case store
-    case sideload
+enum SidebarPane: String {
     case library
+    case devices
+}
+
+enum AppSection: String, CaseIterable, Identifiable {
+    case sideload
+    case sources
+    case store
     case jit
-    case account
-    case settings
-    case diagnostics
+    case devices
+    case library
 
     var id: String { rawValue }
 
-    /// Sections offered in the sidebar.
+    /// Sections offered in the topbar navigation, in display order.
+    /// Sideload comes first so it opens by default. Account and Diagnostics
+    /// live in the Settings window.
     @MainActor
-    static func visible(deviceConnected _: Bool, membership: PatreonSubscription) -> [AppSection] {
-        allCases.filter { section in
-            switch section {
-            case .subscription:
-                return false
-            case .plusBenefits:
-                return membership.normalizedTier == "plus"
-            case .proBenefits:
-                return membership.normalizedTier == "pro"
-            case .library, .iosSetup, .store:
-                return false
-            case .jit:
-                return true
-            default:
-                return true
-            }
-        }
+    static func visible(deviceConnected _: Bool) -> [AppSection] {
+        [.sideload, .sources, .jit]
     }
 
     var title: String {
         switch self {
-        case .subscription: return "Subscription"
-        case .plusBenefits: return "EmLoad Plus"
-        case .proBenefits: return "EmLoad Pro"
-        case .devices: return "Devices"
-        case .iosSetup: return "EmLoad iOS Setup"
-        case .store: return "Store"
         case .sideload: return "Sideload"
-        case .library: return "Library"
+        case .sources: return "Sources"
+        case .store: return "Store"
         case .jit: return "JIT"
-        case .account: return "Account"
-        case .settings: return "Settings"
-        case .diagnostics: return "Diagnostics"
+        case .devices: return "Devices"
+        case .library: return "Library"
         }
     }
 
     var subtitle: String {
         switch self {
-        case .subscription:
-            return "EmLoad Plus and EmLoad Pro memberships."
-        case .plusBenefits:
-            return "Manage your EmLoad Plus benefits."
-        case .proBenefits:
-            return "Manage your EmLoad Pro benefits."
-        case .devices:
-            return "Phones and iPads visible to EmLoad over USB or Wi-Fi."
-        case .iosSetup:
-            return "Sign in with EmLoadServer, install EmLoad, and export a pairing record."
-        case .store:
-            return "Download an IPA and send it to Sideload."
         case .sideload:
             return "Sign and install an .ipa with your own Apple ID. Signatures last seven days."
-        case .library:
-            return "Apps EmLoad has installed, with their remaining signature lifetime."
+        case .sources:
+            return "AltStore and SideStore sources that provide apps for Store."
+        case .store:
+            return "Download an IPA and send it to Sideload."
         case .jit:
             return "Turn on just-in-time compilation for a sideloaded app until it quits."
-        case .account:
-            return "The Apple ID used for certificates, App IDs and provisioning profiles."
-        case .settings:
-            return "Connection, signing tools and EmSideStore auto-install."
-        case .diagnostics:
-            return "Check that Python, usbmuxd, Anisette and zsign are ready."
+        case .devices:
+            return "Phones and iPads visible to EmLoad over USB or Wi-Fi."
+        case .library:
+            return "Apps EmLoad has installed, with their remaining signature lifetime."
         }
     }
 
     var icon: String {
         switch self {
-        case .subscription, .plusBenefits, .proBenefits: return "crown.fill"
-        case .devices: return "iphone"
-        case .iosSetup: return "app.badge"
-        case .store: return "bag"
         case .sideload: return "square.and.arrow.down"
-        case .library: return "square.grid.2x2"
+        case .sources: return "list.bullet"
+        case .store: return "bag"
         case .jit: return "bolt"
-        case .account: return "person.crop.circle"
-        case .settings: return "gearshape"
-        case .diagnostics: return "stethoscope"
+        case .devices: return "iphone"
+        case .library: return "square.grid.2x2"
         }
     }
 }
@@ -152,14 +145,14 @@ enum AppSection: String, CaseIterable, Identifiable {
 struct RootView: View {
     @Environment(\.openWindow) private var openWindow
     @EnvironmentObject private var state: AppState
-    @StateObject private var membership = PatreonSubscription()
     @StateObject private var libraryToolbar = LibraryToolbarModel()
     @State private var section: AppSection = AppSection(
         rawValue: ProcessInfo.processInfo.environment["EMLOAD_SECTION"] ?? ""
-    ) ?? .devices
+    ) ?? .sideload
+    @State private var sidebarPane: SidebarPane = .library
     @State private var showLog = false
-    @State private var showLibraryInspector = true
-    @State private var libraryLayout: LibraryLayout = .list
+    @State private var showWhatsNew = false
+    @State private var whatsNewVersion: String?
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -174,27 +167,36 @@ struct RootView: View {
             }
 
         }
+        .sheet(isPresented: $showWhatsNew) {
+            WhatsNewView(versionLabel: whatsNewVersion) { showWhatsNew = false }
+        }
+        .sheet(
+            isPresented: Binding(
+                get: { state.otaPhase != .idle },
+                set: { if !$0 { state.dismissOTAUpdate() } }
+            )
+        ) {
+            OTASplashView()
+                .environmentObject(state)
+        }
         .background(WindowConfigurator())
         .preferredColorScheme(.dark)
         .tint(EmTheme.accent)
         .frame(minWidth: 1_040, minHeight: 700)
-        .environmentObject(membership)
         .environmentObject(libraryToolbar)
         .task { await state.initialize() }
         .task { await state.checkForAppUpdate() }
-        .onReceive(NotificationCenter.default.publisher(for: .emloadPresentUpdate)) { _ in
-            openWindow(id: AppWindow.update)
-        }
-        .sheet(isPresented: $state.showLogin) {
-            LoginSheet()
-                .environmentObject(state)
-        }
+        .task { await presentWhatsNewIfNeeded() }
         .sheet(isPresented: $showLog) {
             LogSheet()
                 .environmentObject(state)
         }
+        .onReceive(NotificationCenter.default.publisher(for: .emloadShowSettings)) { _ in
+            openWindow(id: AppWindow.settings)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .emloadShowDiagnostics)) { _ in
-            section = .diagnostics
+            state.settingsTab = .diagnostics
+            openWindow(id: AppWindow.settings)
         }
         .onReceive(NotificationCenter.default.publisher(for: .emloadCheckForUpdates)) { _ in
             Task { await state.checkForAppUpdate(interactive: true) }
@@ -208,19 +210,6 @@ struct RootView: View {
         .onChange(of: state.isBusy) { _, _ in
             reconcileSection()
         }
-        .onChange(of: membership.tier) { _, tier in
-            if tier?.lowercased() == "plus" {
-                section = .plusBenefits
-            } else if tier?.lowercased() == "pro" {
-                section = .proBenefits
-            } else if section == .plusBenefits || section == .proBenefits {
-                section = .devices
-            } else {
-                reconcileSection()
-            }
-        }
-        .onChange(of: membership.jitBenefitEnabled) { _, _ in reconcileSection() }
-        .onChange(of: membership.emLoadStoreBenefitEnabled) { _, _ in reconcileSection() }
         .onAppear { reconcileSection() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
             state.shutdown()
@@ -240,15 +229,25 @@ struct RootView: View {
 
     private var shell: some View {
         NavigationSplitView {
-            List(selection: $section) {
-                let visible = AppSection.visible(deviceConnected: !state.devices.isEmpty, membership: membership)
-                ForEach(visible) { item in
-                    Label(item.title, systemImage: item.icon)
-                        .tag(item)
-                        .help(item.subtitle)
+            VStack(spacing: 0) {
+                HStack(spacing: 6) {
+                    Spacer(minLength: 0)
+                    paneButton("app.grid", pane: .library)
+                    paneButton("iphone.gen2", pane: .devices)
+                }
+                .padding(.horizontal, 12)
+                .padding(.top, 10)
+                .padding(.bottom, 4)
+
+                switch sidebarPane {
+                case .library:
+                    LibraryView(inspector: true)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                case .devices:
+                    SidebarDevicesView()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            .listStyle(.sidebar)
         } detail: {
             VStack(spacing: 0) {
                 page
@@ -264,42 +263,24 @@ struct RootView: View {
                 }
                 .background(EmTheme.window)
             }
-            .safeAreaInset(edge: .trailing) {
-                if showLibraryInspector {
-                    LibraryView(inspector: true, layout: $libraryLayout)
-                        .frame(width: 320)
-                        .background {
-                            if LiquidGlass.reducesTransparency {
-                                EmTheme.window
-                            } else {
-                                SidebarGlassSurface()
-                            }
-                        }
-                        .overlay(alignment: .leading) {
-                            Rectangle()
-                                .fill(EmTheme.hairline)
-                                .frame(width: 1)
-                        }
-                }
-            }
         }
         .navigationSplitViewColumnWidth(min: 220, ideal: 240, max: 280)
         .toolbar(removing: .sidebarToggle)
         .toolbar(removing: .title)
         .toolbarTitleMenu { }
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button(action: toggleSidebar) {
-                    Image(systemName: "sidebar.leading")
+            ToolbarItem(placement: .principal) {
+                Picker("Navigation", selection: $section) {
+                    ForEach(AppSection.visible(deviceConnected: !state.devices.isEmpty)) { item in
+                        Label(item.title, systemImage: item.icon)
+                            .tag(item)
+                            .help(item.subtitle)
+                    }
                 }
-                .help("Show or hide the sidebar")
-
-                Button {
-                    withAnimation { showLibraryInspector.toggle() }
-                } label: {
-                    Image(systemName: "sidebar.right")
-                }
-                .help(showLibraryInspector ? "Hide Library" : "Show Library")
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 260)
+                .glassEffect(.regular, in: Capsule())
             }
         }
     }
@@ -307,46 +288,134 @@ struct RootView: View {
     @ViewBuilder
     private var page: some View {
         switch section {
-        case .subscription: SubscriptionView()
-        case .plusBenefits: MembershipBenefitsView()
-        case .proBenefits: MembershipBenefitsView()
         case .devices: DevicesView()
-        case .iosSetup:
-            if membership.canInstallEmLoadiOS {
-                EmLoadiOSSetupView()
-            } else {
-                MembershipBenefitsView()
-            }
+        case .sources: SourcesView { path in
+            state.pendingIPAPath = path
+            section = .sideload
+        }
         case .store:
             IPAStoreView { path in
                 state.pendingIPAPath = path
                 section = .sideload
             }
         case .sideload: SideloadView()
-        case .library: LibraryView(layout: $libraryLayout)
+        case .library: LibraryView()
         case .jit: JitView()
-        case .account: AccountView()
-        case .settings: SettingsView()
-        case .diagnostics: DiagnosticsView()
         }
     }
 
-    private func toggleSidebar() {
-        NSApp.sendAction(#selector(NSSplitViewController.toggleSidebar(_:)), to: nil, from: nil)
+    @ViewBuilder
+    private func paneButton(_ icon: String, pane: SidebarPane) -> some View {
+        let selected = sidebarPane == pane
+        Button {
+            withAnimation(.easeInOut(duration: 0.18)) { sidebarPane = pane }
+        } label: {
+            Image(systemName: icon)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(selected ? EmTheme.label : EmTheme.secondary)
+                .frame(width: 30, height: 26)
+                .contentShape(Capsule())
+                .background {
+                    if selected {
+                        Capsule().fill(Color.white.opacity(0.10))
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular, in: Capsule())
+        .help(pane == .library ? "Library" : "Devices")
+        .accessibilityLabel(pane == .library ? "Library" : "Devices")
+    }
+
+    private func presentWhatsNewIfNeeded() async {
+        guard EmLoadWhatsNew.shouldShow else { return }
+        // Consume the OTA handoff so the sheet names the version just installed
+        // and does not reappear on the following launch.
+        if let installed = EmLoadUpdateHandoff.consumePending() {
+            whatsNewVersion = "EmLoad \(installed)"
+        }
+        // Let the main window settle before presenting the sheet.
+        try? await Task.sleep(nanoseconds: 800_000_000)
+        showWhatsNew = true
     }
 
     private func reconcileSection() {
-        let visible = AppSection.visible(deviceConnected: !state.devices.isEmpty, membership: membership)
+        let visible = AppSection.visible(deviceConnected: !state.devices.isEmpty)
         guard !visible.contains(section) else { return }
-        if membership.normalizedTier == "plus" {
-            section = .plusBenefits
-        } else if membership.normalizedTier == "pro" {
-            section = .proBenefits
-        } else {
-            section = .devices
-        }
+        section = .sideload
     }
 
+}
+
+/// Compact devices pane for the left sidebar.
+private struct SidebarDevicesView: View {
+    @EnvironmentObject private var state: AppState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Text("Devices")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(EmTheme.label)
+                Circle()
+                    .fill(state.devices.isEmpty ? EmTheme.tertiary : Color.green)
+                    .frame(width: 7, height: 7)
+                Spacer(minLength: 0)
+                Button {
+                    Task { await state.refreshDevices() }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 12))
+                        .foregroundStyle(EmTheme.secondary)
+                        .frame(width: 26, height: 26)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help("Refresh devices")
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+
+            ScrollView {
+                if state.devices.isEmpty {
+                    VStack(spacing: 8) {
+                        Image(systemName: "iphone.gen2")
+                            .font(.system(size: 28))
+                            .foregroundStyle(EmTheme.tertiary)
+                        Text("No device connected")
+                            .font(.system(size: 12))
+                            .foregroundStyle(EmTheme.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 40)
+                } else {
+                    VStack(spacing: 8) {
+                        ForEach(state.devices) { device in
+                            HStack(spacing: 8) {
+                                Image(systemName: "iphone.gen2")
+                                    .font(.system(size: 16))
+                                    .foregroundStyle(EmTheme.accent)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(device.displayName)
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(EmTheme.label)
+                                        .lineLimit(1)
+                                    Text(device.connectionLabel)
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(EmTheme.secondary)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(10)
+                            .background(EmTheme.elevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.top, 8)
+                }
+            }
+        }
+    }
 }
 
 // MARK: - Status bar
@@ -378,10 +447,6 @@ struct StatusBar: View {
             }
 
             Spacer(minLength: 12)
-
-            Text("emload \(state.engineVersion)")
-                .monospacedDigit()
-                .foregroundStyle(EmTheme.tertiary)
 
             Button {
                 showLog = true

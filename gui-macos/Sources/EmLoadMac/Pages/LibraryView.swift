@@ -1,11 +1,6 @@
 import SwiftUI
 
-enum LibraryLayout {
-    case list
-    case grid
-}
-
-/// Shared state for the titlebar tray. The Library owns the real work; the
+/// Shared state for the library toolbar. The Library owns the real work; the
 /// toolbar only needs enough to reflect busy/app-count state.
 @MainActor
 final class LibraryToolbarModel: ObservableObject {
@@ -16,7 +11,6 @@ final class LibraryToolbarModel: ObservableObject {
 
 struct LibraryView: View {
     var inspector = false
-    @Binding var layout: LibraryLayout
     @EnvironmentObject private var state: AppState
     @EnvironmentObject private var toolbarModel: LibraryToolbarModel
 
@@ -28,35 +22,48 @@ struct LibraryView: View {
     @State private var status = ""
     @State private var pendingAction: PendingAction?
 
-    init(inspector: Bool = false, layout: Binding<LibraryLayout> = .constant(.list)) {
+    init(inspector: Bool = false) {
         self.inspector = inspector
-        self._layout = layout
     }
 
     var body: some View {
-        PageScroll(horizontalPadding: inspector ? 12 : 32) {
+        PageScroll(horizontalPadding: inspector ? 16 : 32) {
             if inspector {
                 HStack(spacing: 8) {
+                    Text("Library")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(EmTheme.label)
+                    Circle()
+                        .fill(state.isReady ? Color.green : EmTheme.secondary)
+                        .frame(width: 7, height: 7)
                     Spacer(minLength: 0)
-                    LibraryToolbar(
-                        layout: $layout,
-                        isBusy: isLoading || isRefreshing,
-                        hasApps: !apps.isEmpty,
-                        reload: { Task { await reload() } },
-                        refreshAll: {
-                            Task { await refresh(bundleIds: apps.map(\.bundleId)) }
-                        }
-                    )
+                    sidebarMenu
                 }
             } else {
-                PageHeader(
-                    title: "Your Library",
-                    subtitle: "Apps EmLoad has installed, with the time left on each signature."
-                )
-            }
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 10) {
+                        Text("Library")
+                            .font(.system(size: 42, weight: .bold))
+                            .foregroundStyle(EmTheme.label)
+                        Circle()
+                            .fill(state.isReady ? Color.green : EmTheme.secondary)
+                            .frame(width: 9, height: 9)
+                    }
 
-            if !inspector, let notice = setupNotice {
-                NoticeBanner(text: notice)
+                    HStack {
+                        Spacer(minLength: 0)
+                        Button {
+                            Task { await refresh(bundleIds: apps.map(\.bundleId)) }
+                        } label: {
+                            Text("Refresh All")
+                                .font(.system(size: 17, weight: .medium))
+                                .foregroundStyle(EmTheme.accent)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(isRefreshing || apps.isEmpty)
+                    }
+                    .padding(.top, 72)
+                }
             }
 
             if !status.isEmpty {
@@ -77,19 +84,27 @@ struct LibraryView: View {
                         : "Sideload an app and it will appear here. Refresh re-signs and reinstalls before the profile expires."
                 )
             } else {
-                if layout == .grid {
-                    LazyVGrid(columns: gridColumns, spacing: inspector ? 8 : 12) {
-                        ForEach(apps) { app in
-                            if inspector { inspectorGridCard(app) } else { gridCard(app) }
-                        }
-                    }
-                } else {
-                    VStack(spacing: 2) {
-                        ForEach(apps) { app in
-                            if inspector { inspectorRow(app) } else { row(app) }
-                        }
+                VStack(spacing: inspector ? 10 : 14) {
+                    ForEach(apps) { app in
+                        libraryCard(app, compact: inspector)
                     }
                 }
+            }
+
+            if !inspector {
+                VStack(spacing: 4) {
+                    Text("\(apps.count) apps tracked")
+                        .font(.system(size: 16))
+                        .foregroundStyle(EmTheme.secondary)
+                    Button("Manage App IDs") {
+                        NotificationCenter.default.post(name: .emloadShowSettings, object: nil)
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 15))
+                    .foregroundStyle(EmTheme.tertiary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 8)
             }
         }
         .task(id: state.isReady) {
@@ -122,86 +137,48 @@ struct LibraryView: View {
         }
     }
 
-    // MARK: - Row
-
-    private var gridColumns: [GridItem] {
-        if inspector {
-            return [GridItem(.flexible()), GridItem(.flexible())]
-        }
-        return [GridItem(.adaptive(minimum: 168, maximum: 220), spacing: 12)]
-    }
-
-    private func inspectorRow(_ app: LibraryApp) -> some View {
-        HStack(spacing: 9) {
-            AppIconView(dataURI: app.icon, size: 34)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(app.displayName)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(EmTheme.label)
-                    .lineLimit(1)
-                Text(app.timeLeftText)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(app.expired ? Color.red.opacity(0.9) : EmTheme.secondary)
-                    .lineLimit(1)
+    /// Glass 3-dot menu in the Library sidebar.
+    private var sidebarMenu: some View {
+        Menu {
+            Button("Refresh All", systemImage: "arrow.triangle.2.circlepath") {
+                Task { await refresh(bundleIds: apps.map(\.bundleId)) }
             }
-            Spacer(minLength: 0)
-            Menu {
-                Button("Refresh", systemImage: "arrow.triangle.2.circlepath") {
-                    Task { await refresh(bundleIds: [app.bundleId]) }
-                }
-                Button("Uninstall", systemImage: "trash", role: .destructive) {
-                    pendingAction = .uninstall(app)
-                }
-                Button("Stop tracking") { pendingAction = .forget(app) }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .foregroundStyle(EmTheme.secondary)
-                    .frame(width: 24, height: 28)
-                    .contentShape(Rectangle())
-            }
-            .menuStyle(.borderlessButton)
-            .disabled(isRefreshing)
-        }
-        .padding(.vertical, 6)
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(EmTheme.hairline).frame(height: 1)
-        }
-    }
-
-    private func inspectorGridCard(_ app: LibraryApp) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(alignment: .top) {
-                AppIconView(dataURI: app.icon, size: 38)
-                Spacer(minLength: 0)
-                appMenu(app)
-            }
-            Text(app.displayName)
-                .font(.system(size: 11, weight: .semibold))
+            .disabled(isRefreshing || apps.isEmpty)
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(EmTheme.label)
-                .lineLimit(1)
-            Text(app.timeLeftText)
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(app.expired ? Color.red.opacity(0.9) : EmTheme.secondary)
-                .lineLimit(1)
+                .frame(width: 30, height: 26)
+                .contentShape(Capsule())
         }
-        .padding(9)
-        .frame(maxWidth: .infinity, minHeight: 94, alignment: .topLeading)
-        .background(EmTheme.elevated, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .menuStyle(.borderlessButton)
+        .background {
+            Capsule().fill(Color.white.opacity(0.06))
+        }
         .overlay {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .strokeBorder(EmTheme.hairline, lineWidth: 1)
+            Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
         }
+        .glassEffect(.regular, in: Capsule())
+        .help("Library actions")
+        .accessibilityLabel("Library actions")
+    }
+
+    // MARK: - Cards
+
+    @ViewBuilder
+    private func appActions(_ app: LibraryApp) -> some View {
+        Button("Refresh", systemImage: "arrow.triangle.2.circlepath") {
+            Task { await refresh(bundleIds: [app.bundleId]) }
+        }
+        Button("Uninstall", systemImage: "trash", role: .destructive) {
+            pendingAction = .uninstall(app)
+        }
+        Button("Stop tracking") { pendingAction = .forget(app) }
     }
 
     private func appMenu(_ app: LibraryApp) -> some View {
         Menu {
-            Button("Refresh", systemImage: "arrow.triangle.2.circlepath") {
-                Task { await refresh(bundleIds: [app.bundleId]) }
-            }
-            Button("Uninstall", systemImage: "trash", role: .destructive) {
-                pendingAction = .uninstall(app)
-            }
-            Button("Stop tracking") { pendingAction = .forget(app) }
+            appActions(app)
         } label: {
             Image(systemName: "ellipsis")
                 .foregroundStyle(EmTheme.secondary)
@@ -212,34 +189,74 @@ struct LibraryView: View {
         .disabled(isRefreshing)
     }
 
-    private func gridCard(_ app: LibraryApp) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top) {
-                AppIconView(dataURI: app.icon, size: 44)
-                Spacer(minLength: 0)
-                appMenu(app)
+    private func libraryCard(_ app: LibraryApp, compact: Bool) -> some View {
+        HStack(spacing: compact ? 10 : 16) {
+            AppIconView(dataURI: app.icon, size: compact ? 40 : 60)
+                .clipShape(RoundedRectangle(cornerRadius: compact ? 10 : 14, style: .continuous))
+
+            VStack(alignment: .leading, spacing: compact ? 2 : 5) {
+                Text(app.displayName)
+                    .font(.system(size: compact ? 13 : 20, weight: .bold))
+                    .foregroundStyle(EmTheme.label)
+                    .lineLimit(1)
+                Text(installedLine(app))
+                    .font(.system(size: compact ? 11 : 15))
+                    .foregroundStyle(EmTheme.secondary)
+                    .lineLimit(1)
             }
-            Text(app.displayName)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(EmTheme.label)
-                .lineLimit(1)
-            Text(installedLine(app))
-                .font(.system(size: 11))
-                .foregroundStyle(EmTheme.secondary)
-                .lineLimit(1)
-            Text(app.timeLeftText)
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(app.expired ? Color.red.opacity(0.9) : EmTheme.secondary)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 2)
-                .background(Capsule().fill(Color.white.opacity(0.08)))
+
+            Spacer(minLength: 6)
+
+            VStack(alignment: .trailing, spacing: compact ? 2 : 6) {
+                if !compact {
+                    Text("Expires in")
+                        .font(.system(size: 13))
+                        .foregroundStyle(EmTheme.secondary)
+                }
+                expiryPill(app, compact: compact)
+            }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, minHeight: 132, alignment: .topLeading)
-        .background(EmTheme.elevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(compact ? 10 : 20)
+        .background(EmTheme.elevated, in: RoundedRectangle(cornerRadius: compact ? 14 : 22, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: compact ? 14 : 22, style: .continuous)
                 .strokeBorder(EmTheme.hairline, lineWidth: 1)
+        }
+    }
+
+    /// The expiry pill doubles as the per-app refresh button. Its dropdown
+    /// menu is the same one used by the card's ellipsis button.
+    private func expiryPill(_ app: LibraryApp, compact: Bool) -> some View {
+        Button {
+            Task { await refresh(bundleIds: [app.bundleId]) }
+        } label: {
+            Text(pillTitle(app))
+                .font(.system(size: compact ? 11 : 16, weight: .bold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, compact ? 10 : 18)
+                .padding(.vertical, compact ? 5 : 8)
+                .background(Capsule().fill(pillColor(app)))
+        }
+        .buttonStyle(.plain)
+        .disabled(isRefreshing)
+        .contextMenu { appActions(app) }
+        .help("Re-sign and reinstall \(app.displayName)")
+    }
+
+    private func pillTitle(_ app: LibraryApp) -> String {
+        guard !app.expired, let days = app.daysLeft, days > 0 else { return "EXPIRED" }
+        return "\(max(1, Int(ceil(days)))) DAYS"
+    }
+
+    private func pillColor(_ app: LibraryApp) -> Color {
+        guard !app.expired, let days = app.daysLeft, days > 0 else {
+            return Color(red: 0.91, green: 0.32, blue: 0.32)
+        }
+        switch days {
+        case 6...: return Color(red: 0.31, green: 0.75, blue: 0.37)
+        case 4..<6: return Color(red: 0.90, green: 0.72, blue: 0.22)
+        case 2..<4: return Color(red: 0.95, green: 0.55, blue: 0.22)
+        default: return Color(red: 0.91, green: 0.32, blue: 0.32)
         }
     }
 
@@ -269,93 +286,6 @@ struct LibraryView: View {
         formatter.dateFormat = "MMM d, yyyy 'at' h:mm a"
         return formatter
     }()
-
-    private func row(_ app: LibraryApp) -> some View {
-        HStack(spacing: 14) {
-            AppIconView(dataURI: app.icon, size: 40)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(app.displayName)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(EmTheme.label)
-                if activeRefreshBundleID == app.bundleId {
-                    HStack(spacing: 6) {
-                        if let refreshProgress {
-                            ProgressView(value: refreshProgress)
-                                .progressViewStyle(.linear)
-                        } else {
-                            ProgressView()
-                                .progressViewStyle(.linear)
-                        }
-                        if let refreshProgress {
-                            Text("\(Int(refreshProgress * 100))%")
-                                .font(.system(size: 10, weight: .medium).monospacedDigit())
-                                .foregroundStyle(EmTheme.secondary)
-                        }
-                    }
-                    .frame(maxWidth: 210)
-                    .tint(EmTheme.accent)
-                    Text(status)
-                        .font(.system(size: 10))
-                        .foregroundStyle(EmTheme.secondary)
-                        .lineLimit(1)
-                } else {
-                    Text(installedLine(app))
-                        .font(.system(size: 12))
-                        .foregroundStyle(EmTheme.secondary)
-                        .lineLimit(1)
-                }
-            }
-
-            Spacer(minLength: 8)
-
-            Text(app.timeLeftText)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(app.expired ? Color.red.opacity(0.9) : EmTheme.secondary)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(Capsule().fill(Color.white.opacity(0.08)))
-
-            HStack(spacing: 4) {
-                Button {
-                    Task { await refresh(bundleIds: [app.bundleId]) }
-                } label: {
-                    Image(systemName: "arrow.triangle.2.circlepath")
-                        .font(.system(size: 13))
-                        .foregroundStyle(EmTheme.tertiary)
-                        .frame(width: 28, height: 28)
-                }
-                .buttonStyle(.plain)
-                .disabled(isRefreshing)
-                .help("Re-sign and reinstall")
-
-                Button {
-                    pendingAction = .uninstall(app)
-                } label: {
-                    Image(systemName: "trash")
-                        .font(.system(size: 13))
-                        .foregroundStyle(EmTheme.tertiary)
-                        .frame(width: 28, height: 28)
-                }
-                .buttonStyle(.plain)
-                .disabled(isRefreshing)
-                .help("Uninstall from the device")
-
-                Menu {
-                    Button("Stop tracking") { pendingAction = .forget(app) }
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(EmTheme.tertiary)
-                        .frame(width: 28, height: 28)
-                }
-                .menuStyle(.borderlessButton)
-                .frame(width: 28)
-                .help("More actions")
-            }
-        }
-        .padding(.vertical, 8)
-    }
 
     // MARK: - Actions
 
@@ -432,12 +362,12 @@ struct LibraryView: View {
                 totalFailed += failed
                 totalRefreshed += rows.count - failed
                 for row in rows {
-                let bundle = JSON.string(row["bundle_id"]) ?? "app"
-                if JSON.string(row["status"]) == "error" {
-                    failures.append("\(bundle): \(JSON.string(row["error"]) ?? "failed")")
-                } else if JSON.string(row["status"]) == "not_tracked" {
-                    failures.append("\(bundle): not tracked")
-                }
+                    let bundle = JSON.string(row["bundle_id"]) ?? "app"
+                    if JSON.string(row["status"]) == "error" {
+                        failures.append("\(bundle): \(JSON.string(row["error"]) ?? "failed")")
+                    } else if JSON.string(row["status"]) == "not_tracked" {
+                        failures.append("\(bundle): not tracked")
+                    }
                 }
             } catch {
                 totalFailed += 1
@@ -514,102 +444,5 @@ struct LibraryView: View {
                 return "Remove the sideload record for \(app.displayName)? This does not uninstall it or delete its signing certificate."
             }
         }
-    }
-}
-
-/// The grouped library actions shown at the trailing edge of the titlebar.
-struct LibraryToolbar: View {
-    @Binding var layout: LibraryLayout
-    var isBusy = false
-    var hasApps = false
-    let reload: () -> Void
-    let refreshAll: () -> Void
-
-    var body: some View {
-        HStack(spacing: 0) {
-            LibraryToolbarButton(
-                systemImage: "arrow.clockwise",
-                help: "Reload the library",
-                disabled: isBusy,
-                action: reload
-            )
-
-            LibraryToolbarButton(
-                systemImage: "arrow.triangle.2.circlepath",
-                help: "Re-sign and reinstall all apps",
-                disabled: isBusy || !hasApps,
-                action: refreshAll
-            )
-
-            LibraryToolbarButton(
-                systemImage: "list.bullet",
-                help: "List view",
-                selected: layout == .list
-            ) {
-                layout = .list
-            }
-
-            LibraryToolbarButton(
-                systemImage: "square.grid.2x2",
-                help: "Grid view",
-                selected: layout == .grid
-            ) {
-                layout = .grid
-            }
-        }
-        .padding(3)
-        .background {
-            if LiquidGlass.reducesTransparency {
-                Capsule().fill(EmTheme.elevated)
-            } else {
-                Capsule()
-                    .fill(Color.white.opacity(0.02))
-                    .glassEffect(.regular, in: Capsule())
-            }
-        }
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
-        .fixedSize()
-    }
-}
-
-/// One icon button inside the library's rounded action tray. The selected
-/// view mode gets a raised, outlined capsule so the active layout reads at a
-/// glance.
-private struct LibraryToolbarButton: View {
-    let systemImage: String
-    let help: String
-    var selected = false
-    var disabled = false
-    let action: () -> Void
-
-    @State private var hovering = false
-
-    private let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
-    private let width: CGFloat = 32
-    private let height: CGFloat = 27
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: 13, weight: selected ? .semibold : .medium))
-                .foregroundStyle(selected ? EmTheme.label : EmTheme.secondary)
-                .frame(width: width, height: height)
-                .background {
-                    if selected {
-                        shape
-                            .fill(Color.white.opacity(0.10))
-                            .overlay(shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
-                    } else if hovering {
-                        shape.fill(Color.white.opacity(0.06))
-                    }
-                }
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(disabled)
-        .opacity(disabled ? 0.4 : 1)
-        .onHover { hovering = $0 }
-        .help(help)
-        .accessibilityLabel(help)
     }
 }

@@ -271,3 +271,39 @@ struct WindowDragArea: NSViewRepresentable {
         }
     }
 }
+// MARK: - Settings window configuration
+
+/// Applies the same unified chrome as the main window to the Settings window.
+struct SettingsWindowConfigurator: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView(frame: .zero)
+        DispatchQueue.main.async { configure(view.window) }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        DispatchQueue.main.async { configure(nsView.window) }
+    }
+
+    private func configure(_ window: NSWindow?) {
+        guard let window else { return }
+
+        window.title = "Settings"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.titlebarSeparatorStyle = .none
+        window.styleMask.insert(.fullSizeContentView)
+        window.toolbarStyle = .unified
+        window.isMovableByWindowBackground = true
+        window.hasShadow = true
+        window.isOpaque = false
+        window.backgroundColor = EmTheme.windowNS
+
+        window.standardWindowButton(.closeButton)?.isHidden = false
+        window.standardWindowButton(.miniaturizeButton)?.isHidden = false
+        window.standardWindowButton(.zoomButton)?.isHidden = false
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+    }
+}
+

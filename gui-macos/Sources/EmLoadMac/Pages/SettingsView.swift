@@ -1,13 +1,73 @@
 import AppKit
+import EmLoadServerKit
 import SwiftUI
+import UniformTypeIdentifiers
 
+enum SettingsTab: String, CaseIterable, Identifiable {
+    case general
+    case account
+    case signing
+    case certificates
+    case diagnostics
+    case storage
+    case about
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .general: return "General"
+        case .account: return "Account"
+        case .signing: return "Signing"
+        case .certificates: return "Certificates"
+        case .diagnostics: return "Diagnostics"
+        case .storage: return "Storage"
+        case .about: return "About"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .general: return "How EmLoad connects to devices and handles signed IPAs."
+        case .account: return "The Apple ID used for certificates, App IDs and provisioning profiles."
+        case .signing: return "The tool EmLoad uses to re-sign an IPA."
+        case .certificates: return "Share this Mac's certificate with EmContainer."
+        case .diagnostics: return "Check that Python, usbmuxd, Anisette and zsign are ready."
+        case .storage: return "Where EmLoad keeps its data and configuration."
+        case .about: return "Version and build information for EmLoad."
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .general: return "gearshape"
+        case .account: return "person.crop.circle"
+        case .signing: return "signature"
+        case .certificates: return "key.fill"
+        case .diagnostics: return "stethoscope"
+        case .storage: return "folder"
+        case .about: return "info.circle"
+        }
+    }
+}
+
+/// Preferences live in their own window, reached from the application menu.
+/// The page is split into a category rail and a single detail pane so each
+/// group has room to breathe instead of stacking every card into one scroll.
 struct SettingsView: View {
     @EnvironmentObject private var state: AppState
+    @Environment(\.dismissWindow) private var dismissWindow
+
+    private var tab: SettingsTab {
+        get { state.settingsTab }
+        set { state.settingsTab = newValue }
+    }
 
     @State private var connection = "auto"
     @State private var signedDir = ""
     @State private var keepSigned = false
     @State private var emstoreServer = false
+    @State private var autoRefresh = true
     @State private var dataDir = ""
     @State private var configFile = ""
 
@@ -21,6 +81,9 @@ struct SettingsView: View {
     /// 0 = copy the URL next, 1 = token, 2 = fingerprint, 3 = all three copied.
     @State private var certificateCopyStep = 0
 
+    @State private var pairingMessage = ""
+    @State private var selectedPairingUDID: String?
+
     @State private var emstore: EmStoreStatus?
     @State private var installingEmStore = false
     @State private var emstorePhase = ""
@@ -28,22 +91,131 @@ struct SettingsView: View {
     @State private var loaded = false
 
     var body: some View {
-        PageScroll {
-            PageHeader(
-                title: "Settings",
-                subtitle: "Connection, signing, and where files are kept."
-            )
+        ZStack(alignment: .top) {
+            EmTheme.window
+                .ignoresSafeArea()
 
-            connectionCard
-            signingCard
-            emContainerCard
-            // EmSideStore settings are disabled until further notice. The card
-            // and its actions stay in this file, ready to be re-enabled.
-            // emstoreCard
-            dataCard
+            HStack(spacing: 0) {
+                categoryRail
+                Rectangle().fill(EmTheme.hairline).frame(width: 1) // sidebar divider
+                detailPane
+            }
+        }
+        .background {
+            if LiquidGlass.reducesTransparency {
+                EmTheme.window
+            } else {
+                VisualEffectBackdrop(material: .underWindowBackground, blending: .behindWindow)
+            }
+        }
+        .preferredColorScheme(.dark)
+        .tint(EmTheme.accent)
+        .overlay(alignment: .topTrailing) {
+            Button("Done") { dismissWindow(id: AppWindow.settings) }
+                .emPrimaryButton()
+                .padding(.trailing, 20)
+                .padding(.top, 16)
         }
         .task(id: state.isReady) {
             if state.isReady { await load() }
+        }
+        .sheet(isPresented: $state.showLogin) {
+            LoginSheet()
+                .environmentObject(state)
+        }
+    }
+
+    // MARK: - Category rail
+
+    private var categoryRail: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(spacing: 4) {
+                ForEach(SettingsTab.allCases) { item in
+                    tabButton(item)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.top, 20)
+
+            Spacer(minLength: 16)
+        }
+        .frame(width: 212)
+        .frame(maxHeight: .infinity, alignment: .topLeading)
+        .background {
+            if LiquidGlass.reducesTransparency {
+                EmTheme.window
+            } else {
+                SidebarGlassSurface()
+            }
+        }
+    }
+
+    private func tabButton(_ item: SettingsTab) -> some View {
+        let selected = tab == item
+        return Button {
+            withAnimation(.easeInOut(duration: 0.15)) { state.settingsTab = item }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: item.icon)
+                    .font(.system(size: 14, weight: .medium))
+                    .frame(width: 18)
+                    .foregroundStyle(selected ? EmTheme.accent : EmTheme.secondary)
+                Text(item.title)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(selected ? EmTheme.label : EmTheme.secondary)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.white.opacity(0.12))
+                        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 8))
+                } else {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.white.opacity(0.04))
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .help(item.subtitle)
+    }
+
+    // MARK: - Detail pane
+
+    private var detailPane: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                PageHeader(title: tab.title, subtitle: tab.subtitle)
+                contentForTab
+            }
+            .padding(.horizontal, 30)
+            .padding(.top, 22)
+            .padding(.bottom, 32)
+            .frame(maxWidth: 720, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder
+    private var contentForTab: some View {
+        switch tab {
+        case .general: connectionCard
+        case .account: AccountView(embedded: true)
+        case .signing: signingCard
+        case .certificates:
+            // Pair to iOS is disabled until further notice. The card and its
+            // actions stay in this file, ready to be re-enabled with one line.
+            VStack(alignment: .leading, spacing: 18) {
+                emContainerCard
+                // pairToIOSCard
+            }
+        case .diagnostics: DiagnosticsView(embedded: true)
+        case .storage: dataCard
+        case .about: aboutCard
         }
     }
 
@@ -52,7 +224,12 @@ struct SettingsView: View {
     private var connectionCard: some View {
         GlassPanel(padding: 0) {
             VStack(spacing: 0) {
-                HStack(spacing: 16) {
+                HStack(spacing: 12) {
+                    Image(systemName: "network")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(EmTheme.accent)
+                        .frame(width: 22)
+
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Connection")
                             .font(.system(size: 13, weight: .semibold))
@@ -80,6 +257,14 @@ struct SettingsView: View {
                     Toggle("Keep signed IPAs", isOn: keepSignedBinding)
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(EmTheme.label)
+
+                    Toggle("Refresh expiring apps on launch", isOn: autoRefreshBinding)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(EmTheme.label)
+                    Text("Re-sign and reinstall apps with 0 days left when EmLoad opens, like Sideloadly. The Apple ID that signed them must be available and the device connected.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(EmTheme.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
 
                     HStack(spacing: 8) {
                         TextField("Data folder", text: $signedDir)
@@ -159,6 +344,11 @@ struct SettingsView: View {
         GlassPanel(padding: certificateShare?.running == true ? 14 : 16) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .center, spacing: 12) {
+                    Image(systemName: "key.fill")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(EmTheme.accent)
+                        .frame(width: 22)
+
                     VStack(alignment: .leading, spacing: 2) {
                         Text("EmContainer")
                             .font(.system(size: 13, weight: .semibold))
@@ -214,6 +404,99 @@ struct SettingsView: View {
         }
     }
 
+    /// Disabled until further notice. Kept here so it can be re-enabled with a
+    /// single line in `contentForTab`.
+    ///
+    /// Pair a USB device and export the pairing file for the user to import in
+    /// EmLoad iOS from the Files app.
+    private var pairToIOSCard: some View {
+        GlassPanel {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .center, spacing: 12) {
+                    Image(systemName: "iphone.circle")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(EmTheme.accent)
+                        .frame(width: 22)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Pair to iOS")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(EmTheme.label)
+                        Text("Pair over USB and save the pairing file for EmLoad iOS.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(EmTheme.tertiary)
+                    }
+                    Spacer(minLength: 12)
+                    Button("Export Pairing File") {
+                        exportPairingFile()
+                    }
+                    .emPrimaryButton()
+                    .disabled(pairingDevices.isEmpty)
+                }
+
+                if pairingDevices.isEmpty {
+                    Text("Connect your iPhone or iPad by USB, unlock it, and tap Trust.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(EmTheme.secondary)
+                } else {
+                    Picker("Device", selection: pairingDeviceBinding) {
+                        ForEach(pairingDevices) { device in
+                            Text("\(device.displayName) · \(device.shortUDID)").tag(Optional(device.udid))
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+
+                    Text("Save the pairing file to a location available in Files on your iPhone, then import it in EmLoad iOS Setup and restart the app. Keep the file private.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(EmTheme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if !pairingMessage.isEmpty {
+                    Text(pairingMessage)
+                        .font(.system(size: 12))
+                        .foregroundStyle(EmTheme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private var pairingDevices: [Device] {
+        state.devices.filter { ($0.connection ?? "").localizedCaseInsensitiveContains("usb") }
+    }
+
+    private var pairingDeviceBinding: Binding<String?> {
+        Binding(
+            get: { selectedPairingUDID ?? pairingDevices.first?.udid },
+            set: { selectedPairingUDID = $0 }
+        )
+    }
+
+    /// Pairing/export needs proper testing on a real device.
+    private func exportPairingFile() {
+        guard let udid = selectedPairingUDID ?? pairingDevices.first?.udid else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: "plist") ?? .data]
+        panel.nameFieldStringValue = "\(udid).plist"
+        panel.canCreateDirectories = true
+        panel.isExtensionHidden = false
+        panel.prompt = "Pair & Save"
+        panel.message = "EmLoad will pair this iPhone or iPad and save a private pairing file. Choose an iCloud Drive location available in Files on that device. Existing files are not overwritten."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        pairingMessage = ""
+        do {
+            try EmLoadiOSSetup.exportPairing(udid: udid, to: url)
+            pairingMessage = "Pairing file saved to \(url.path). Import it in EmLoad iOS Setup, then restart EmLoad iOS."
+            state.statusMessage = "EmLoad iOS paired"
+            state.appendLog("Paired device and exported pairing record for \(udid).")
+        } catch {
+            pairingMessage = "Could not export pairing file: \(error.localizedDescription)"
+            state.report(error)
+        }
+    }
+
     private var certificateCopyTitle: String {
         switch certificateCopyStep {
         case 0: return "Copy HTTPS URL"
@@ -247,6 +530,8 @@ struct SettingsView: View {
 
     // MARK: - EmSideStore
 
+    /// Disabled until further notice. Kept here so it can be re-enabled with a
+    /// single line in `contentForTab`.
     private var emstoreCard: some View {
         GlassPanel {
             VStack(alignment: .leading, spacing: 12) {
@@ -308,6 +593,11 @@ struct SettingsView: View {
     private var dataCard: some View {
         GlassPanel {
             HStack(spacing: 12) {
+                Image(systemName: "folder")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(EmTheme.accent)
+                    .frame(width: 22)
+
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Data folder")
                         .font(.system(size: 13, weight: .semibold))
@@ -331,6 +621,29 @@ struct SettingsView: View {
                 Button("Open") { openFolder(dataDir) }
                     .emSecondaryButton()
                     .disabled(dataDir.isEmpty)
+            }
+        }
+    }
+
+    // MARK: - About
+
+    private var aboutCard: some View {
+        GlassPanel {
+            HStack(alignment: .center, spacing: 16) {
+                BrandMark(size: 56)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("EmLoad")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(EmTheme.label)
+                    Text("emload \(state.engineVersion)")
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(EmTheme.secondary)
+                        .textSelection(.enabled)
+                    Text("Python engine with a native macOS shell.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(EmTheme.tertiary)
+                }
+                Spacer(minLength: 0)
             }
         }
     }
@@ -379,6 +692,16 @@ struct SettingsView: View {
         )
     }
 
+    private var autoRefreshBinding: Binding<Bool> {
+        Binding(
+            get: { autoRefresh },
+            set: { value in
+                autoRefresh = value
+                Task { await save(["auto_refresh": value]) }
+            }
+        )
+    }
+
     // MARK: - Actions
 
     private func load() async {
@@ -396,6 +719,7 @@ struct SettingsView: View {
         signedDir = settings.signedDir
         keepSigned = settings.keepSigned
         emstoreServer = settings.emstoreServer
+        autoRefresh = settings.autoRefresh
         dataDir = settings.dataDir
         configFile = settings.configFile
     }

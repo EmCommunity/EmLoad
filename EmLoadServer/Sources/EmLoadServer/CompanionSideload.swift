@@ -124,6 +124,11 @@ struct CompanionLocator {
     static let bundleIdentifier = "com.emiry.EmLoad"
     static let environmentKey = "EMLOADSERVER_COMPANION"
 
+    /// The renamed project is preferred; the legacy names are kept so an
+    /// existing SideStore checkout can still be used as the companion.
+    static let projectNames = ["EmLoad.xcodeproj", "AltStore.xcodeproj"]
+    static let productNames = ["EmLoad", "SideStore"]
+
     var environment: [String: String]
     var searchRoots: [URL]
     var fileManager: FileManager
@@ -159,10 +164,11 @@ struct CompanionLocator {
         }
 
         for root in searchRoots {
-            let project = root.appendingPathComponent("AltStore.xcodeproj")
-            var isDirectory: ObjCBool = false
-            if fileManager.fileExists(atPath: project.path, isDirectory: &isDirectory), isDirectory.boolValue {
-                return try buildProject(project)
+            for project in Self.projectURLs(in: root) {
+                var isDirectory: ObjCBool = false
+                if fileManager.fileExists(atPath: project.path, isDirectory: &isDirectory), isDirectory.boolValue {
+                    return try buildProject(project)
+                }
             }
         }
 
@@ -180,50 +186,63 @@ struct CompanionLocator {
         )
         try fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: workspace.path)
         for root in searchRoots {
-            let project = root.appendingPathComponent("AltStore.xcodeproj", isDirectory: true)
             var isDirectory: ObjCBool = false
-            if fileManager.fileExists(atPath: project.path, isDirectory: &isDirectory), isDirectory.boolValue {
-                let buildSource = workspace.appendingPathComponent("EmLoadiOS", isDirectory: true)
-                try fileManager.createDirectory(at: buildSource, withIntermediateDirectories: true)
-                for item in [
-                    "AltStore.xcodeproj", "AltStore", "AltWidget", "Shared", "SideBackup",
-                    "SideStore", "Dependencies", "xcconfigs", "Build.xcconfig", "Makefile",
-                    "SideStore.conf"
-                ] {
-                    let source = root.appendingPathComponent(item)
-                    guard fileManager.fileExists(atPath: source.path) else {
-                        throw SideloadError.companionNotFound(source.path)
-                    }
-                    try fileManager.copyItem(
-                        at: source,
-                        to: buildSource.appendingPathComponent(item)
-                    )
+            guard let project = Self.projectURLs(in: root).first(where: {
+                fileManager.fileExists(atPath: $0.path, isDirectory: &isDirectory) && isDirectory.boolValue
+            }) else { continue }
+            let buildSource = workspace.appendingPathComponent("EmLoadiOS", isDirectory: true)
+            try fileManager.createDirectory(at: buildSource, withIntermediateDirectories: true)
+            for item in [
+                project.lastPathComponent, "AltStore", "AltWidget", "Shared", "SideBackup",
+                "SideStore", "Dependencies", "xcconfigs", "Build.xcconfig", "Makefile",
+                "SideStore.conf"
+            ] {
+                let source = root.appendingPathComponent(item)
+                guard fileManager.fileExists(atPath: source.path) else {
+                    throw SideloadError.companionNotFound(source.path)
                 }
-                for package in ["SideSign", "minimuxer"] {
-                    let gitPointer = buildSource
-                        .appendingPathComponent("Dependencies", isDirectory: true)
-                        .appendingPathComponent(package, isDirectory: true)
-                        .appendingPathComponent(".git")
-                    if fileManager.fileExists(atPath: gitPointer.path) {
-                        try fileManager.removeItem(at: gitPointer)
-                    }
-                }
-                let buildProject = buildSource.appendingPathComponent("AltStore.xcodeproj", isDirectory: true)
-                return try Self.buildWithXcode(projectURL: buildProject, productsDirectory: workspace)
+                try fileManager.copyItem(
+                    at: source,
+                    to: buildSource.appendingPathComponent(item)
+                )
             }
+            for package in ["SideSign", "minimuxer"] {
+                let gitPointer = buildSource
+                    .appendingPathComponent("Dependencies", isDirectory: true)
+                    .appendingPathComponent(package, isDirectory: true)
+                    .appendingPathComponent(".git")
+                if fileManager.fileExists(atPath: gitPointer.path) {
+                    try fileManager.removeItem(at: gitPointer)
+                }
+            }
+            let buildProject = buildSource.appendingPathComponent(project.lastPathComponent, isDirectory: true)
+            return try Self.buildWithXcode(projectURL: buildProject, productsDirectory: workspace)
         }
         throw SideloadError.companionNotFound(nil)
     }
 
+    static func projectURLs(in root: URL) -> [URL] {
+        projectNames.map { root.appendingPathComponent($0, isDirectory: true) }
+    }
+
     static func candidates(in root: URL) -> [URL] {
-        [
-            root.appendingPathComponent("build/Release-iphoneos/SideStore.app"),
-            root.appendingPathComponent("build/Debug-iphoneos/SideStore.app"),
+        var candidates = [
             root.appendingPathComponent("artifacts/EmLoad.ipa"),
             root.appendingPathComponent("EmLoad.ipa"),
-            root.appendingPathComponent("SideStore.app"),
-            root.appendingPathComponent("EmLoad.app")
+            root.appendingPathComponent("EmLoad.app"),
+            root.appendingPathComponent("SideStore.app")
         ]
+        for configuration in ["Release", "Debug"] {
+            for product in productNames {
+                candidates.append(
+                    root.appendingPathComponent(
+                        "build/\(configuration)-iphoneos/\(product).app",
+                        isDirectory: true
+                    )
+                )
+            }
+        }
+        return candidates
     }
 
     static func ancestors(of url: URL, limit: Int = 8) -> [URL] {
@@ -286,12 +305,14 @@ struct CompanionLocator {
             withIntermediateDirectories: true,
             attributes: [.posixPermissions: 0o700]
         )
+        let scheme = projectURL.lastPathComponent == "EmLoad.xcodeproj" ? "EmLoad" : "SideStore"
         let result = try ShellCommand().run([
             "xcodebuild",
             "-project", projectURL.path,
-            "-scheme", "SideStore",
+            "-scheme", scheme,
             "-configuration", "Release",
             "-sdk", "iphoneos",
+            "-destination", "generic/platform=iOS",
             "-derivedDataPath", derivedData.path,
             "CODE_SIGNING_ALLOWED=NO",
             "CODE_SIGNING_REQUIRED=NO",
@@ -303,11 +324,15 @@ struct CompanionLocator {
         guard result.status == 0 else {
             throw SideloadError.buildFailed(Self.tail(result.output))
         }
-        let app = products.appendingPathComponent("Release-iphoneos/SideStore.app")
-        guard FileManager.default.fileExists(atPath: app.path) else {
-            throw SideloadError.companionNotFound(app.path)
+        for product in Self.productNames {
+            let app = products.appendingPathComponent("Release-iphoneos/\(product).app", isDirectory: true)
+            if FileManager.default.fileExists(atPath: app.path) {
+                return app
+            }
         }
-        return app
+        throw SideloadError.companionNotFound(
+            products.appendingPathComponent("Release-iphoneos/EmLoad.app").path
+        )
     }
 
     static func alignBundleIdentifier(of appURL: URL, to bundleIdentifier: String) throws {
