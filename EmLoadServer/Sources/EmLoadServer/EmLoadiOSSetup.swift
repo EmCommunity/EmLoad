@@ -112,6 +112,36 @@ public enum EmLoadiOSSetup {
         try AppleAccountService.saveIPAImportPairingKey(hostPrivateKey, for: storedUDID)
     }
 
+    /// Export an RPPairing (remote pairing) record for `udid` with the
+    /// `emload-pair` helper bundled in EmLoad Desktop. Lockdown sessions are
+    /// rejected by current iOS versions; remote pairing is the supported path.
+    public static func exportRemotePairing(udid: String, to output: URL, helper: URL) throws {
+        let process = Process()
+        process.executableURL = helper
+        process.arguments = ["--udid", udid, "--output", output.path]
+        let errorPipe = Pipe()
+        process.standardError = errorPipe
+        do {
+            try process.run()
+        } catch {
+            throw SetupError.pairingHelperFailed(error.localizedDescription)
+        }
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else {
+            let data = errorPipe.fileHandleForReading.readDataToEndOfFile()
+            let message = String(data: data, encoding: .utf8)?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            throw SetupError.pairingHelperFailed(message ?? "helper exited \(process.terminationStatus)")
+        }
+        let data = try Data(contentsOf: output)
+        guard let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any],
+              plist["private_key"] != nil,
+              plist["public_key"] != nil,
+              plist["identifier"] != nil else {
+            throw SetupError.invalidPairingFile
+        }
+    }
+
     public static func identityTransfer() async throws -> EmLoadIdentityTransfer {
         guard let session = try AppleAccountService.savedSession() else {
             throw SetupError.notSignedIn
@@ -165,6 +195,7 @@ public enum SetupError: LocalizedError {
     case invalidPairingFile
     case deviceNotPaired
     case deviceNotConnected
+    case pairingHelperFailed(String)
 
     public var errorDescription: String? {
         switch self {
@@ -178,6 +209,8 @@ public enum SetupError: LocalizedError {
             return "This device has not been paired with EmLoadServer. Re-export and import its pairing file from EmLoad iOS Setup."
         case .deviceNotConnected:
             return "The paired iPhone or iPad is not connected to this Mac by USB."
+        case .pairingHelperFailed(let message):
+            return "Could not create the remote pairing file: \(message)"
         }
     }
 }

@@ -1,0 +1,28 @@
+[package]
+name = "emload-pair"
+version = "0.1.0"
+edition = "2021"
+
+# Headless subset of jkcoxson/idevice_pair: creates a Remote Pairing
+# (RPPairing) file for a USB device so EmLoad Desktop can export pairing
+# records that work on modern iOS.
+[dependencies]
+idevice = { version = "0.1.68", default-features = false, features = [
+  "core_device_proxy",
+  "mdns",
+  "pair",
+  "remote_pairing",
+  "ring",
+  "rsd",
+  "tcp",
+  "tunnel_tcp_stack",
+  "usbmuxd",
+] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

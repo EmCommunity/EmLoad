@@ -16,6 +16,11 @@ from . import lockdown
 from ._asyncutil import maybe_await, run
 from .errors import EmLoadError
 
+#: A device that has not trusted this Mac yet only puts its
+#: "Trust This Computer?" dialog on screen when lockdownd receives a Pair
+#: request. Zero means: send that request, then return without waiting for a tap.
+TRUST_PROMPT_TIMEOUT = 0.0
+
 
 class DeviceError(EmLoadError):
     """No device to act on, or no way to tell which one was meant."""
@@ -120,6 +125,56 @@ async def _get_device_info_async(serial: str | None, prefer_usb: bool) -> dict[s
 def get_device_info(serial: str | None = None, prefer_usb: bool = True) -> dict[str, Any]:
     """Return a curated lockdown value bag for one device (USB preferred)."""
     return run(_get_device_info_async(serial, prefer_usb))
+
+
+async def _prompt_trust_async(serial: str, timeout: float) -> str:
+    """Raise the on-device "Trust This Computer?" dialog for ``serial``.
+
+    Newer iDevices (USB-C models in particular) do not show the trust dialog
+    just because they appear in usbmuxd: lockdownd sends it in response to a
+    Pair request from a host the device does not trust yet. Opening a lockdown
+    connection with ``autopair`` enabled is what sends that request, so a new
+    USB device gets prompted as soon as it attaches instead of sitting in the
+    device list marked "not paired".
+
+    ``timeout=0`` keeps this fire-and-forget: the Pair request reaches the
+    device, the dialog appears, and we stop waiting as soon as the device says
+    the response is pending. The regular info/install paths then wait for the
+    tap and finish the pairing.
+
+    Returns a short status for logging: ``prompted``, ``trusted`` or a failure.
+    """
+    from pymobiledevice3.exceptions import (
+        PairingDialogResponsePendingError,
+        UserDeniedPairingError,
+    )
+    from pymobiledevice3.lockdown import create_using_usbmux
+
+    client: Any = None
+    try:
+        client = await create_using_usbmux(
+            serial=serial,
+            connection_type="USB",
+            autopair=True,
+            pair_timeout=timeout,
+        )
+    except (PairingDialogResponsePendingError, UserDeniedPairingError):
+        # The Pair request was delivered, so the dialog is on the device. A
+        # dismissal still prompted once; the user can retry by re-attaching.
+        return "prompted"
+    except Exception as exc:  # noqa: BLE001 - best effort during enumeration
+        return f"failed: {type(exc).__name__}: {exc}"
+    else:
+        # Already paired: there is nothing for the user to approve.
+        return "trusted"
+    finally:
+        if client is not None:
+            await lockdown.close(client)
+
+
+def prompt_trust(serial: str, timeout: float = TRUST_PROMPT_TIMEOUT) -> str:
+    """Synchronous ``_prompt_trust_async`` for GUI/RPC worker threads."""
+    return run(_prompt_trust_async(serial, timeout))
 
 
 def describe_device(serial: str | None = None) -> dict[str, Any]:

@@ -240,6 +240,16 @@ class Handlers:
             )
             self._watch_thread = thread
             thread.start()
+            # A device that was already plugged in before the watcher started
+            # never produces an attach event. Seed the same handling so it is
+            # asked to trust this Mac as well.
+            try:
+                initial = device.list_devices()
+            except Exception as exc:  # noqa: BLE001 - watcher still runs
+                self._w.send({"event": "log", "message": f"Initial device listing failed: {exc}"})
+            else:
+                if initial:
+                    self._devices_pool.submit(self._handle_devices, initial)
             return {"status": "watching"}
 
     def watch_stop(self, _params: dict[str, Any]) -> dict[str, Any]:
@@ -264,12 +274,30 @@ class Handlers:
                 self._w.send({"event": "watch.error", "message": str(exc)})
 
     def _handle_devices(self, entries: list[dict[str, Any]]) -> None:
-        rows = _enrich(entries)
-        self._w.send({"event": "devices", "data": rows})
-        current = {str(row.get("serial")) for row in rows if row.get("serial")}
+        current_entries = [e for e in entries if e.get("serial")]
+        current = {str(e["serial"]) for e in current_entries}
         with self._attach_lock:
             attached = sorted(current - self._known_serials)
             self._known_serials = current
+
+        # A USB attachment is the one moment we can reliably raise the on-device
+        # "Trust This Computer?" dialog: lockdownd sends it in response to a Pair
+        # request, which prompt_trust forces over USB. Do this before enrichment
+        # so an untrusted device is not just listed as "not paired".
+        for serial in attached:
+            if any(
+                str(e["serial"]) == serial
+                and str(e.get("connection_type", "")).upper() == "USB"
+                for e in current_entries
+            ):
+                status = device.prompt_trust(serial)
+                self._w.send({
+                    "event": "log",
+                    "message": f"[{serial}] trust dialog: {status}",
+                })
+
+        rows = _enrich(entries)
+        self._w.send({"event": "devices", "data": rows})
         for serial in attached:
             self._after_attach(serial)
 

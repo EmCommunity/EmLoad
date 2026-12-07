@@ -27,6 +27,13 @@ final class AppState: ObservableObject {
     @Published var otaPhase: OTAUpdatePhase = .idle
     @Published var pendingIPAPath: String?
     @Published var settingsTab: SettingsTab = .general
+    /// Canary channel access from the $3.99 monthly subscription.
+    @Published var canaryEntitled = false
+    @Published var canarySubscriptionBusy = false
+    @Published var canarySubscriptionNote = ""
+    /// A Canary install must verify its subscription before the app unlocks.
+    @Published var canaryEntitlementChecked = false
+    @Published var canaryPaywallActive = false
 
     private(set) var engine: RPCClient?
     private var started = false
@@ -48,7 +55,26 @@ final class AppState: ObservableObject {
         guard !started else { return }
         started = true
         appendLog("Starting the EmLoad engine…")
+        await refreshCanarySubscription()
+        canaryEntitlementChecked = true
 
+        // A Canary PKG can be downloaded straight from GitHub, so the app
+        // itself is the paywall. Hold the engine and the UI until the
+        // subscription is verified.
+        if selectedTier == .canary && !canaryEntitled {
+            canaryPaywallActive = true
+            statusMessage = "Canary subscription required"
+            appendLog("Canary requires the \(CanarySubscription.monthlyPrice) monthly subscription.")
+            return
+        }
+
+        await startEngine()
+    }
+
+    /// Starts the engine and supporting services, either at launch or after
+    /// a Canary subscription clears the paywall.
+    private func startEngine() async {
+        guard engine == nil else { return }
         do {
             let client = try await withCheckedThrowingContinuation {
                 (continuation: CheckedContinuation<RPCClient, Error>) in
@@ -106,6 +132,16 @@ final class AppState: ObservableObject {
             }
         }
 
+        if selectedTier == .canary && !canaryEntitled {
+            await refreshCanarySubscription()
+        }
+        if selectedTier == .canary && !canaryEntitled {
+            let message = "Canary updates require the \(CanarySubscription.monthlyPrice) monthly subscription."
+            appendLog(message)
+            if interactive { alertMessage = message }
+            return
+        }
+
         let current = ReleaseVersion.current()
         do {
             if let update = try await AppUpdateChecker.latest(
@@ -123,6 +159,61 @@ final class AppState: ObservableObject {
             if interactive {
                 alertMessage = "Could not check for updates. \(error.localizedDescription)"
             }
+        }
+    }
+
+    // MARK: - Canary subscription
+
+    func refreshCanarySubscription() async {
+        do {
+            let status = try await CanarySubscription.refresh()
+            canaryEntitled = status.active
+            canarySubscriptionNote = status.active
+                ? (status.isDeviceGrant
+                    ? "Canary access granted for this device."
+                    : "Canary subscription is active.")
+                : "Canary is a \(CanarySubscription.monthlyPrice) monthly subscription."
+        } catch {
+            canaryEntitled = false
+            canarySubscriptionNote = "Couldn't verify the Canary subscription: \(error.localizedDescription)"
+        }
+    }
+
+    /// Dismisses the paywall once a subscription is active and starts the
+    /// engine that the locked launch skipped.
+    func unlockCanaryPaywall() async {
+        guard selectedTier == .canary, canaryEntitled, canaryPaywallActive else { return }
+        canaryPaywallActive = false
+        statusMessage = "Starting the EmLoad engine…"
+        appendLog("Canary access verified. Starting the engine.")
+        await startEngine()
+    }
+
+    func subscribeToCanary() async {
+        guard !canarySubscriptionBusy else { return }
+        canarySubscriptionBusy = true
+        canarySubscriptionNote = "Waiting for the \(CanarySubscription.monthlyPrice) monthly checkout to finish."
+        defer { canarySubscriptionBusy = false }
+        do {
+            let status = try await CanarySubscription.startCheckout(app: "emload")
+            canaryEntitled = status.active
+            canarySubscriptionNote = status.active
+                ? "Canary subscription is active."
+                : "Checkout ended before the subscription started."
+        } catch {
+            canarySubscriptionNote = error.localizedDescription
+        }
+    }
+
+    func manageCanarySubscription() async {
+        do {
+            guard let url = try await CanarySubscription.portalURL() else {
+                canarySubscriptionNote = "Subscribe before managing the Canary plan."
+                return
+            }
+            NSWorkspace.shared.open(url)
+        } catch {
+            canarySubscriptionNote = error.localizedDescription
         }
     }
 

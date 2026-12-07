@@ -7,7 +7,7 @@
 #   CHANNEL='' ./gui-macos/scripts/build-pkg.sh   # stable build
 #   SKIP_APP_BUILD=1 ./gui-macos/scripts/build-pkg.sh
 #
-# Defaults describe the current release, v27.3.0 Canary Beta 1. Output goes to
+# Defaults describe the current release, v27.3.0 Canary Beta 2. Output goes to
 # dist/EmLoad-<output-tag>-macos.pkg.
 #
 # The installed layout matches the release pkg:
@@ -17,8 +17,8 @@
 #
 # Optional inputs:
 #   VERSION                   Release version (default 27.3.0)
-#   CHANNEL                   "Canary Beta 1" by default; empty means Stable
-#   BUILD_NUMBER              CFBundleVersion (default 9)
+#   CHANNEL                   "Canary Beta 2" by default; empty means Stable
+#   BUILD_NUMBER              CFBundleVersion (default 10)
 #   OUTPUT_TAG                File name tag (default <version>[-<slug>])
 #   SKIP_APP_BUILD=1          Reuse dist/EmLoad.app instead of rebuilding it
 #   PYTHON_MAJOR_MINOR        Framework version directory (default 3.12)
@@ -34,8 +34,8 @@ REPO="$(cd "$PKG/.." && pwd)"
 DIST="$PKG/dist"
 
 VERSION="${VERSION:-27.3.0}"
-CHANNEL="${CHANNEL:-Canary Beta 1}"
-BUILD_NUMBER="${BUILD_NUMBER:-9}"
+CHANNEL="${CHANNEL:-Canary Beta 2}"
+BUILD_NUMBER="${BUILD_NUMBER:-10}"
 PYTHON_MAJOR_MINOR="${PYTHON_MAJOR_MINOR:-3.12}"
 PYTHON_FRAMEWORK_SOURCE="${PYTHON_FRAMEWORK_SOURCE:-}"
 VENV_SOURCE="${VENV_SOURCE:-}"

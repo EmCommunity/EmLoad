@@ -121,6 +121,17 @@ enum PythonLocator {
         return candidates.first { fm.isExecutableFile(atPath: $0) }
     }
 
+    /// Remote-pairing helper compiled into the app by `scripts/build-pair.sh`.
+    static func bundledPairHelper() -> String? {
+        let fm = FileManager.default
+        var candidates: [String] = []
+        if let resources = Bundle.main.resourceURL {
+            candidates.append(resources.appendingPathComponent("emload-pair").path)
+        }
+        candidates.append(Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/emload-pair").path)
+        return candidates.first { fm.isExecutableFile(atPath: $0) }
+    }
+
     /// The engine copied by `scripts/build-app.sh`.
     private static func bundledEngineRoot() -> String? {
         guard let resources = Bundle.main.resourceURL else { return nil }

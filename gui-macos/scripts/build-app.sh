@@ -83,11 +83,18 @@ if [[ -n "${EMLOAD_RELEASE:-}" ]]; then
 fi
 
 # Sidebar brand mark (see UI/BrandMark.swift): light and dark appearances.
-if [[ -f "$PKG/Resources/E.png" ]]; then
-    cp "$PKG/Resources/E.png" "$RESOURCES/E.png"
+# The Canary release ships its own orange light/dark artwork; all other
+# releases keep the standard mark.
+ICON_SOURCE="$PKG/Resources"
+if [[ "${EMLOAD_RELEASE:-}" == *canary* && -f "$PKG/Resources/Canary/E.png" ]]; then
+    ICON_SOURCE="$PKG/Resources/Canary"
+    echo "==> Using Canary brand icons"
 fi
-if [[ -f "$PKG/Resources/E Dark.png" ]]; then
-    cp "$PKG/Resources/E Dark.png" "$RESOURCES/E Dark.png"
+if [[ -f "$ICON_SOURCE/E.png" ]]; then
+    cp "$ICON_SOURCE/E.png" "$RESOURCES/E.png"
+fi
+if [[ -f "$ICON_SOURCE/E Dark.png" ]]; then
+    cp "$ICON_SOURCE/E Dark.png" "$RESOURCES/E Dark.png"
 fi
 
 # Ship the engine source with the app. Running from the bundle still needs a
@@ -141,6 +148,13 @@ if [[ "${EMLOAD_SKIP_ZSIGN_INSTALL:-0}" != "1" ]]; then
         codesign --force --sign - "$ZSIGN_DATA/zsign" >/dev/null 2>&1 || true
     fi
 fi
+
+# Headless remote-pairing helper (the remote-pairing subset of
+# jkcoxson/idevice_pair). The Pair to iOS card uses it to export an RPPairing
+# file that works on current iOS versions.
+echo "==> Building emload-pair (${BUILT_ARCHS[*]})"
+PAIR_OUT="$RESOURCES/emload-pair"
+ARCHS="${BUILT_ARCHS[*]}" "$HERE/build-pair.sh" -o "$PAIR_OUT"
 
 # macOS 26 layered app icon. The Icon Composer bundle compiles to Assets.car
 # (used when CFBundleIconName is set) plus a classic EmLoad.icns fallback for

@@ -77,9 +77,11 @@ private final class NativeSidebarToggleRemover {
 
     func remove() {
         guard let toolbar = window?.toolbar else { return }
-        let identifier = "com.apple.SwiftUI.navigationSplitView.toggleSidebar"
+        // Match SwiftUI's split-view toggle and AppKit's standard one; macOS 26
+        // can insert either, including into the sidebar's own title-bar section.
         while let index = toolbar.items.firstIndex(where: {
-            $0.itemIdentifier.rawValue == identifier
+            $0.itemIdentifier == .toggleSidebar
+                || $0.itemIdentifier.rawValue.hasSuffix("toggleSidebar")
         }) {
             toolbar.removeItem(at: index)
         }

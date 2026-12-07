@@ -84,7 +84,8 @@ Each time the packaged app opens, it asks GitHub for a newer release. The
 channel comes from EmLoader's `install-receipt.json` (`tier`, or the
 `EmLoadRelease` stamp on older receipts): a Stable install is only offered
 Stable releases, a Beta install only Beta tags, and a Canary install only
-Canary tags. Set `EMLOAD_RECEIPT` to override the receipt path.
+Canary tags. Canary updates also require the $3.99 monthly subscription
+(Settings → General). Set `EMLOAD_RECEIPT` to override the receipt path.
 
 When a newer build exists in that channel, EmLoad presents an OTA Update
 splash. **Update Now** downloads the macOS archive and installs it without
@@ -93,7 +94,7 @@ EmLoad then quits and a detached replacer swaps in the new `EmLoad.app` and
 reopens it. The new launch reads the handoff written before the restart and
 opens the "What's New" sheet for the installed version. If the app bundle is
 not writable, the archive is saved to Downloads instead. The release build
-stamps `EmLoadRelease` in the bundle (for example `27.3.0-canarybeta1`) so a
+stamps `EmLoadRelease` in the bundle (for example `27.3.0-canarybeta2`) so a
 later pre-release compares as newer. Updates start with RC 1; older betas are
 not offered. Set `EMLOAD_SKIP_UPDATES=1` to skip the automatic check. Check for
 Updates in the application menu runs the same check on demand.
@@ -105,7 +106,7 @@ Python 3.12 and a ready-made venv, so the engine works on a clean Mac without
 a checkout or `pip install`:
 
 ```bash
-./scripts/build-pkg.sh                          # -> dist/EmLoad-27.3.0-canarybeta1-macos.pkg
+./scripts/build-pkg.sh                          # -> dist/EmLoad-27.3.0-canarybeta2-macos.pkg
 VERSION=1.2.3 CHANNEL='RC 2' ./scripts/build-pkg.sh
 ```
 
@@ -125,8 +126,8 @@ contents.
 | Input | Default | Purpose |
 | --- | --- | --- |
 | `VERSION` | `27.3.0` | Package and bundle version |
-| `CHANNEL` | `Canary Beta 1` (empty = Stable) | Adds a `-slug` to the file name and `EmLoadRelease` |
-| `BUILD_NUMBER` | `9` | `CFBundleVersion` |
+| `CHANNEL` | `Canary Beta 2` (empty = Stable) | Adds a `-slug` to the file name and `EmLoadRelease` |
+| `BUILD_NUMBER` | `10` | `CFBundleVersion` |
 | `SKIP_APP_BUILD=1` | off | Reuse `dist/EmLoad.app`, only restamp and package |
 | `PYTHON_FRAMEWORK_SOURCE` | local framework | Extracted `Versions/3.12` directory to bundle |
 | `VENV_SOURCE` | created with pip | Ready-made venv to copy |

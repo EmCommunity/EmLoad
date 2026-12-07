@@ -51,6 +51,20 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     }
 }
 
+enum PairingExportKind: String, CaseIterable, Identifiable {
+    case remote
+    case lockdown
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .remote: return "Remote Pairing"
+        case .lockdown: return "Lockdown"
+        }
+    }
+}
+
 /// Preferences live in their own window, reached from the application menu.
 /// The page is split into a category rail and a single detail pane so each
 /// group has room to breathe instead of stacking every card into one scroll.
@@ -83,6 +97,7 @@ struct SettingsView: View {
 
     @State private var pairingMessage = ""
     @State private var selectedPairingUDID: String?
+    @State private var pairingKind: PairingExportKind = .remote
 
     @State private var emstore: EmStoreStatus?
     @State private var installingEmStore = false
@@ -203,19 +218,70 @@ struct SettingsView: View {
     @ViewBuilder
     private var contentForTab: some View {
         switch tab {
-        case .general: connectionCard
+        case .general:
+            VStack(alignment: .leading, spacing: 18) {
+                canaryCard
+                connectionCard
+            }
         case .account: AccountView(embedded: true)
         case .signing: signingCard
         case .certificates:
-            // Pair to iOS is disabled until further notice. The card and its
-            // actions stay in this file, ready to be re-enabled with one line.
             VStack(alignment: .leading, spacing: 18) {
                 emContainerCard
-                // pairToIOSCard
+                pairToIOSCard
             }
         case .diagnostics: DiagnosticsView(embedded: true)
         case .storage: dataCard
         case .about: aboutCard
+        }
+    }
+
+    // MARK: - Canary subscription
+
+    private var canaryCard: some View {
+        GlassPanel(padding: 0) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 12) {
+                    Image(systemName: "flame")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(EmTheme.accent)
+                        .frame(width: 22)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Canary")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(EmTheme.label)
+                        Text("\(CanarySubscription.monthlyPrice) per month for the Canary release channel. Cancel anytime.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(EmTheme.tertiary)
+                    }
+                    Spacer(minLength: 8)
+                    if state.canaryEntitled {
+                        Text("Active")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.green)
+                    }
+                }
+                if !state.canarySubscriptionNote.isEmpty {
+                    Text(state.canarySubscriptionNote)
+                        .font(.system(size: 11))
+                        .foregroundStyle(EmTheme.secondary)
+                }
+                HStack(spacing: 8) {
+                    if !state.canaryEntitled {
+                        Button("Subscribe") { Task { await state.subscribeToCanary() } }
+                            .emCompactButton()
+                            .disabled(state.canarySubscriptionBusy)
+                    }
+                    Button("Refresh") { Task { await state.refreshCanarySubscription() } }
+                        .emCompactButton()
+                        .disabled(state.canarySubscriptionBusy)
+                    if CanarySubscription.storedCustomerId() != nil {
+                        Button("Manage") { Task { await state.manageCanarySubscription() } }
+                            .emCompactButton()
+                    }
+                }
+            }
+            .padding(14)
         }
     }
 
@@ -404,9 +470,6 @@ struct SettingsView: View {
         }
     }
 
-    /// Disabled until further notice. Kept here so it can be re-enabled with a
-    /// single line in `contentForTab`.
-    ///
     /// Pair a USB device and export the pairing file for the user to import in
     /// EmLoad iOS from the Files app.
     private var pairToIOSCard: some View {
@@ -439,6 +502,14 @@ struct SettingsView: View {
                         .font(.system(size: 12))
                         .foregroundStyle(EmTheme.secondary)
                 } else {
+                    Picker("Type", selection: $pairingKind) {
+                        ForEach(PairingExportKind.allCases) { kind in
+                            Text(kind.title).tag(kind)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+
                     Picker("Device", selection: pairingDeviceBinding) {
                         ForEach(pairingDevices) { device in
                             Text("\(device.displayName) · \(device.shortUDID)").tag(Optional(device.udid))
@@ -447,7 +518,9 @@ struct SettingsView: View {
                     .labelsHidden()
                     .pickerStyle(.menu)
 
-                    Text("Save the pairing file to a location available in Files on your iPhone, then import it in EmLoad iOS Setup and restart the app. Keep the file private.")
+                    Text(pairingKind == .remote
+                        ? "Remote Pairing is required on current iOS versions and uses the bundled pairing helper. Save the file to a location available in Files on your iPhone, then import it in EmLoad iOS and restart the app. Keep the file private."
+                        : "Lockdown pairing works on older iOS versions. Save the file to a location available in Files on your iPhone, then import it in EmLoad iOS and restart the app. Keep the file private.")
                         .font(.system(size: 12))
                         .foregroundStyle(EmTheme.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -479,18 +552,29 @@ struct SettingsView: View {
         guard let udid = selectedPairingUDID ?? pairingDevices.first?.udid else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [UTType(filenameExtension: "plist") ?? .data]
-        panel.nameFieldStringValue = "\(udid).plist"
+        panel.nameFieldStringValue = pairingKind == .remote ? "pairingFile.plist" : "\(udid).plist"
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
         panel.prompt = "Pair & Save"
-        panel.message = "EmLoad will pair this iPhone or iPad and save a private pairing file. Choose an iCloud Drive location available in Files on that device. Existing files are not overwritten."
+        panel.message = "EmLoad will pair this iPhone or iPad and save a private \(pairingKind.title) file. Choose an iCloud Drive location available in Files on that device. Existing files are not overwritten."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         pairingMessage = ""
         do {
-            try EmLoadiOSSetup.exportPairing(udid: udid, to: url)
-            pairingMessage = "Pairing file saved to \(url.path). Import it in EmLoad iOS Setup, then restart EmLoad iOS."
+            if pairingKind == .remote {
+                guard let helperPath = PythonLocator.bundledPairHelper() else {
+                    throw SetupError.pairingHelperFailed("emload-pair is missing from this build.")
+                }
+                try EmLoadiOSSetup.exportRemotePairing(
+                    udid: udid,
+                    to: url,
+                    helper: URL(fileURLWithPath: helperPath)
+                )
+            } else {
+                try EmLoadiOSSetup.exportPairing(udid: udid, to: url)
+            }
+            pairingMessage = "\(pairingKind.title) file saved to \(url.path). Import it in EmLoad iOS, then restart EmLoad iOS."
             state.statusMessage = "EmLoad iOS paired"
-            state.appendLog("Paired device and exported pairing record for \(udid).")
+            state.appendLog("Paired \(udid) and exported a \(pairingKind.title) pairing record.")
         } catch {
             pairingMessage = "Could not export pairing file: \(error.localizedDescription)"
             state.report(error)

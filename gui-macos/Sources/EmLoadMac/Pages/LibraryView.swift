@@ -37,7 +37,7 @@ struct LibraryView: View {
                         .fill(state.isReady ? Color.green : EmTheme.secondary)
                         .frame(width: 7, height: 7)
                     Spacer(minLength: 0)
-                    sidebarMenu
+                    sidebarRefreshButton
                 }
             } else {
                 VStack(alignment: .leading, spacing: 0) {
@@ -137,21 +137,20 @@ struct LibraryView: View {
         }
     }
 
-    /// Glass 3-dot menu in the Library sidebar.
-    private var sidebarMenu: some View {
-        Menu {
-            Button("Refresh All", systemImage: "arrow.triangle.2.circlepath") {
-                Task { await refresh(bundleIds: apps.map(\.bundleId)) }
-            }
-            .disabled(isRefreshing || apps.isEmpty)
+    /// Glass refresh button in the Library sidebar. Re-signs and reinstalls
+    /// every tracked app in one tap, without opening a menu first.
+    private var sidebarRefreshButton: some View {
+        Button {
+            Task { await refresh(bundleIds: apps.map(\.bundleId)) }
         } label: {
-            Image(systemName: "ellipsis")
+            Image(systemName: "arrow.triangle.2.circlepath")
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(EmTheme.label)
                 .frame(width: 30, height: 26)
                 .contentShape(Capsule())
         }
-        .menuStyle(.borderlessButton)
+        .buttonStyle(.plain)
+        .disabled(isRefreshing || apps.isEmpty)
         .background {
             Capsule().fill(Color.white.opacity(0.06))
         }
@@ -159,8 +158,8 @@ struct LibraryView: View {
             Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
         }
         .glassEffect(.regular, in: Capsule())
-        .help("Library actions")
-        .accessibilityLabel("Library actions")
+        .help("Refresh All")
+        .accessibilityLabel("Refresh All")
     }
 
     // MARK: - Cards

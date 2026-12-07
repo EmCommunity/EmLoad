@@ -150,6 +150,7 @@ struct RootView: View {
         rawValue: ProcessInfo.processInfo.environment["EMLOAD_SECTION"] ?? ""
     ) ?? .sideload
     @State private var sidebarPane: SidebarPane = .library
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var showLog = false
     @State private var showWhatsNew = false
     @State private var whatsNewVersion: String?
@@ -159,13 +160,19 @@ struct RootView: View {
             EmTheme.window
                 .ignoresSafeArea()
 
-            if let error = state.startupError {
+            // While the Canary paywall is up, keep only the paywall on screen.
+            // Rendering the shell would leave its navigation topbar visible
+            // above the opaque paywall content, so unsubscribed users get a
+            // clean gate with no app chrome behind it.
+            if state.canaryPaywallActive {
+                CanaryPaywallView()
+                    .environmentObject(state)
+            } else if let error = state.startupError {
                 StartupFailureView(message: error)
                     .background(EmTheme.window)
             } else {
                 shell
             }
-
         }
         .sheet(isPresented: $showWhatsNew) {
             WhatsNewView(versionLabel: whatsNewVersion) { showWhatsNew = false }
@@ -228,9 +235,10 @@ struct RootView: View {
     }
 
     private var shell: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
             VStack(spacing: 0) {
                 HStack(spacing: 6) {
+                    sidebarToggleButton
                     Spacer(minLength: 0)
                     paneButton("app.grid", pane: .library)
                     paneButton("iphone.gen2", pane: .devices)
@@ -269,6 +277,11 @@ struct RootView: View {
         .toolbar(removing: .title)
         .toolbarTitleMenu { }
         .toolbar {
+            if columnVisibility == .detailOnly {
+                ToolbarItem(placement: .navigation) {
+                    sidebarToggleButton
+                }
+            }
             ToolbarItem(placement: .principal) {
                 Picker("Navigation", selection: $section) {
                     ForEach(AppSection.visible(deviceConnected: !state.devices.isEmpty)) { item in
@@ -302,6 +315,28 @@ struct RootView: View {
         case .library: LibraryView()
         case .jit: JitView()
         }
+    }
+
+    /// Collapses or restores the sidebar. Lives in the sidebar's pane-button
+    /// row (and in the toolbar while the sidebar is hidden) in place of the
+    /// system toggle SwiftUI would otherwise add to the sidebar's title bar.
+    private var sidebarToggleButton: some View {
+        let visible = columnVisibility != .detailOnly
+        return Button {
+            withAnimation(.easeInOut(duration: 0.18)) {
+                columnVisibility = visible ? .detailOnly : .all
+            }
+        } label: {
+            Image(systemName: "sidebar.left")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(EmTheme.secondary)
+                .frame(width: 30, height: 26)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular, in: Capsule())
+        .help(visible ? "Hide Sidebar" : "Show Sidebar")
+        .accessibilityLabel(visible ? "Hide Sidebar" : "Show Sidebar")
     }
 
     @ViewBuilder

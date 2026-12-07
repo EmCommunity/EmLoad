@@ -254,12 +254,22 @@ struct SourcesView: View {
             let rows = root["apps"] as? [[String: Any]] ?? []
             sourceApps = rows.compactMap { row in
                 let bundleID = (row["bundleIdentifier"] as? String) ?? (row["appID"] as? String)
-                guard let bundleID, let name = row["name"] as? String,
-                      let link = row["downloadURL"] as? String,
+                guard let bundleID, let name = row["name"] as? String else { return nil }
+
+                // AltStore/SideStore manifests keep downloads in `versions[]`;
+                // only older or simpler sources use a top-level `downloadURL`.
+                let versions = row["versions"] as? [[String: Any]] ?? []
+                let versionData = versions.first { $0["downloadURL"] is String } ?? [:]
+                let link = (versionData["downloadURL"] as? String) ?? (row["downloadURL"] as? String)
+                guard let link,
                       let downloadURL = URL(string: link),
                       downloadURL.scheme?.lowercased() == "https" else { return nil }
+
                 let icon = (row["iconURL"] as? String).flatMap(URL.init(string:))
                     .flatMap { $0.scheme?.lowercased() == "https" ? $0 : nil }
+                let version = (versionData["version"] as? String)
+                    ?? (row["version"] as? String)
+                    ?? (row["absoluteVersion"] as? String)
                 return SourceApp(
                     id: bundleID,
                     name: name,
@@ -268,7 +278,7 @@ struct SourcesView: View {
                     subtitle: row["subtitle"] as? String,
                     iconURL: icon,
                     downloadURL: downloadURL,
-                    version: row["version"] as? String
+                    version: version
                 )
             }
         } catch {
