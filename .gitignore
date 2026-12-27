@@ -41,11 +41,16 @@ output/
 # Swift Package Manager / macOS app
 gui-macos/.build/
 gui-macos/.swiftpm/
+gui-macos/Drop/.build/
+gui-macos/Drop/.swiftpm/
 gui-macos/dist/
 EmLoadServer/.build/
 EmLoadServer/.swiftpm/
 gui-macos/*.xcodeproj/
 *.xcworkspace/
+
+# Python engine (kept out of this repo until further notice)
+emload/
 
 # EmLoadiOS (embedded repo, kept out of this repo for now)
 EmLoadiOS/
